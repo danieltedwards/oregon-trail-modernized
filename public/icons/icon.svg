@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="0" fill="#17232a"/>
+  <circle cx="150" cy="150" r="56" fill="#e3a43c"/>
+  <path d="M0 330 C 90 300 170 318 256 304 S 420 290 512 312 V512 H0Z" fill="#5b7a4a"/>
+  <rect x="0" y="372" width="512" height="18" fill="#8a7350"/>
+  <!-- wagon bonnet -->
+  <path d="M168 300 C 160 200 196 186 270 186 C 344 186 380 200 372 300 Z" fill="#efe6d2"/>
+  <path d="M214 300 C 212 240 222 196 228 188 M270 300 V187 M326 300 C 328 240 318 196 312 188" stroke="#c9b994" stroke-width="6" fill="none"/>
+  <!-- wagon box -->
+  <rect x="160" y="298" width="220" height="50" rx="4" fill="#6b4428"/>
+  <!-- wheels -->
+  <g fill="none" stroke="#2a1d12" stroke-width="10">
+    <circle cx="200" cy="364" r="36"/><circle cx="340" cy="364" r="40"/>
+  </g>
+  <g stroke="#2a1d12" stroke-width="6">
+    <path d="M200 328 V400 M164 364 H236 M175 339 L225 389 M225 339 L175 389"/>
+    <path d="M340 324 V404 M300 364 H380 M312 336 L368 392 M368 336 L312 392"/>
+  </g>
+</svg>

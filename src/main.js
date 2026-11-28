@@ -1,0 +1,62 @@
+import '@fontsource/alfa-slab-one/latin-400.css';
+import '@fontsource/libre-franklin/latin-400.css';
+import '@fontsource/libre-franklin/latin-600.css';
+import '@fontsource/libre-franklin/latin-700.css';
+import '@fontsource/ibm-plex-mono/latin-400.css';
+import '@fontsource/ibm-plex-mono/latin-600.css';
+import './styles.css';
+
+import { $ } from './util.js';
+import { ui } from './state.js';
+import { modalOpen } from './modal.js';
+import { startSceneLoop } from './scene.js';
+import { titleScreen } from './screens/title.js';
+
+// Keyboard: Enter confirms the main dialog choice; Space travels or stops on the trail.
+addEventListener('keydown', (e) => {
+  if (modalOpen()) {
+    if (e.key === 'Enter' && e.target.tagName !== 'BUTTON') {
+      const b = $('#mbtns .btn.primary:not(:disabled)');
+      if (b) { e.preventDefault(); b.click(); }
+    }
+    return;
+  }
+  if (ui.screen === 'travel' && e.key === ' ' && !['INPUT', 'TEXTAREA', 'BUTTON'].includes(e.target.tagName)) {
+    e.preventDefault();
+    const b = $('#actions .btn.primary');
+    if (b && !b.disabled) b.click();
+  }
+});
+
+startSceneLoop();
+titleScreen();
+
+// Offline support in production builds. A new version waits until the player chooses to reload.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').then((reg) => {
+      const offer = (worker) => {
+        if (document.querySelector('.update-bar')) return;
+        const bar = document.createElement('div');
+        bar.className = 'update-bar';
+        bar.setAttribute('role', 'status');
+        bar.innerHTML = '<span>A new version is ready.</span><button class="btn primary" type="button">Reload</button>';
+        bar.querySelector('button').onclick = () => worker.postMessage('skipWaiting');
+        document.body.appendChild(bar);
+      };
+      if (reg.waiting && navigator.serviceWorker.controller) offer(reg.waiting);
+      reg.addEventListener('updatefound', () => {
+        const w = reg.installing;
+        w?.addEventListener('statechange', () => {
+          if (w.state === 'installed' && navigator.serviceWorker.controller) offer(w);
+        });
+      });
+    }).catch(() => { /* offline support is optional */ });
+    let reloading = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (reloading) return;
+      reloading = true;
+      location.reload();
+    });
+  });
+}
