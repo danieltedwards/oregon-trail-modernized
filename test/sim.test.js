@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { buildRoute, PROFS, LM } from '../src/data.js';
 import { state, setState, newState, foodPerDay, alive, curLm, nextLm, route } from '../src/state.js';
-import { advanceDay, computeScore, causeText, crossRiver, genRiver, killPerson, acceptOffer } from '../src/sim.js';
+import { advanceDay, computeScore, causeText, crossRiver, genRiver, killPerson, acceptOffer, useMedicine, crossingResult, collectFind, campNight, doLandmarkTask } from '../src/sim.js';
+import { award, checkArrival } from '../src/goals.js';
 import { resetModals, pendingCount } from '../src/modal.js';
 import { playGame } from './bot.js';
 
@@ -131,7 +132,83 @@ describe('trading and scoring', () => {
     const f = computeScore();
     expect(m.sub).toBe(f.sub);
     expect(f.total).toBe(m.sub * 3);
-    expect(m.rows.some((r) => r[0] === 'Arrived before October')).toBe(true);
+    award('early');
+    expect(computeScore().rows.some((r) => /trail goal/.test(r[0]) && r[1] === 250)).toBe(true);
+  });
+});
+
+describe('interactive mechanics', () => {
+  it('medicine shortens an illness and counts toward Trail doctor', () => {
+    const s = fresh();
+    s.medicine = 3;
+    s.party.forEach((p) => (p.sick = { name: 'typhoid fever', sev: 8, days: 9 }));
+    for (let i = 0; i < 3; i++) expect(useMedicine(s.party[i])).toBeTruthy();
+    expect(s.party[0].sick.days).toBe(3);
+    expect(s.medicine).toBe(0);
+    expect(useMedicine(s.party[3])).toBeNull();
+    expect(s.goals.healer).toBeDefined();
+  });
+
+  it('riders heal while the wagon travels, at a small cost in speed', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.5);
+    const s = fresh();
+    s.pace = 3;
+    s.party.forEach((p) => (p.health = 60));
+    s.party[0].riding = true;
+    advanceDay('travel', { noEvents: true });
+    expect(s.party[0].health).toBeGreaterThan(60);
+    expect(s.party[1].health).toBeLessThan(60);
+    vi.restoreAllMocks();
+  });
+
+  it('a clean river crossing keeps River master possible; a swept wagon ends it', () => {
+    const s = fresh();
+    Object.assign(s, { legIdx: 1, miles: 102 });
+    crossingResult('ford', { hits: 0, swept: false });
+    expect(s.riverDone).toBe(true);
+    expect(s.stats.riverMishap).toBeFalsy();
+    crossingResult('ford', { hits: 0, swept: true });
+    expect(s.stats.riverMishap).toBe(true);
+  });
+
+  it('trail finds add supplies and count toward goals', () => {
+    const s = fresh();
+    s.food = 0;
+    expect(collectFind('berries')).toMatch(/lbs food/);
+    expect(s.food).toBeGreaterThan(0);
+    collectFind('herbs');
+    expect(s.medicine).toBe(1);
+    for (let i = 0; i < 5; i++) collectFind('snake');
+    expect(s.goals.snakes).toBeDefined();
+  });
+
+  it('camp duties pay off', () => {
+    const s = fresh();
+    Object.assign(s, { broken: null, oxenHealth: 40, food: 100 });
+    s.party.forEach((p) => (p.health = 50));
+    const out = campNight(['rest', 'forage', 'oxen', 'scout', 'cook']);
+    expect(out.length).toBeGreaterThanOrEqual(5);
+    expect(s.oxenHealth).toBeGreaterThan(40);
+    expect(s.scouted).toBe(3);
+    expect(s.party[0].health).toBeGreaterThan(s.party[1].health);
+  });
+
+  it('landmark activities happen once and award their goal', () => {
+    const s = fresh();
+    expect(doLandmarkTask('kearny')).toMatch(/letter/);
+    expect(s.goals.letter).toBeDefined();
+    expect(doLandmarkTask('kearny')).toBeNull();
+  });
+
+  it('awards the Fourth of July goal only on time', () => {
+    const s = fresh('merchant', 3);
+    s.day = 90; // June 30
+    checkArrival('indrock');
+    expect(s.goals.fourth).toBeDefined();
+    const t = fresh('merchant', 3);
+    t.day = 100; // July 10
+    checkArrival('indrock');
+    expect(t.goals.fourth).toBeUndefined();
   });
 });
 

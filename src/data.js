@@ -111,6 +111,7 @@ export const GOODS = [
   { id: 'food', label: 'Food', sub: 'flour, bacon, coffee, beans, per lb', price: 0.2, step: 50 },
   { id: 'clothing', label: 'Clothing', sub: 'per set', price: 10, step: 1 },
   { id: 'ammo', label: 'Ammunition', sub: 'per box of 20 rounds', price: 2, step: 1 },
+  { id: 'medicine', label: 'Medicine', sub: 'per bottle: laudanum, quinine, salts', price: 3, step: 1 },
   { id: 'wheel', label: 'Wagon wheel', sub: 'spare part', price: 10, step: 1, cap: 3 },
   { id: 'axle', label: 'Wagon axle', sub: 'spare part', price: 10, step: 1, cap: 3 },
   { id: 'tongue', label: 'Wagon tongue', sub: 'spare part', price: 10, step: 1, cap: 3 },

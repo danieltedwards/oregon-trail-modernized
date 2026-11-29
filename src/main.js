@@ -9,7 +9,8 @@ import './styles.css';
 import { $ } from './util.js';
 import { ui } from './state.js';
 import { modalOpen } from './modal.js';
-import { startSceneLoop } from './scene.js';
+import { startSceneLoop, scene } from './scene.js';
+import { mapFrame } from './map.js';
 import { titleScreen } from './screens/title.js';
 
 // Keyboard: Enter confirms the main dialog choice; Space travels or stops on the trail.
@@ -23,11 +24,12 @@ addEventListener('keydown', (e) => {
   }
   if (ui.screen === 'travel' && e.key === ' ' && !['INPUT', 'TEXTAREA', 'BUTTON'].includes(e.target.tagName)) {
     e.preventDefault();
-    const b = $('#actions .btn.primary');
+    const b = $('#bGo');
     if (b && !b.disabled) b.click();
   }
 });
 
+scene.hooks.push(mapFrame);
 startSceneLoop();
 titleScreen();
 

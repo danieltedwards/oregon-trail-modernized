@@ -6,14 +6,23 @@ It's an original game in the spirit of the classic trail games, built on the rea
 
 ## Features
 
-- **Four leaders** with different purses, skills and score multipliers: Merchant, Doctor, Blacksmith and Farmer.
-- **A daily simulation** of food, weather, health, sickness, injuries, oxen and wagon parts. Pace and rations are your main levers.
-- **16 landmarks** with forts, stores (prices rise going west), local advice and a choice between the Sublette Cutoff and Fort Bridger.
-- **River crossings** with real depth and width: ford, caulk and float, take a ferry or hire a guide.
-- **Hunting**, a 30-second shooting game where the game animals change by region.
-- **Rafting the Columbia**, a steering game, or the Barlow Road toll route.
-- **An ending** with each survivor's fate, a score breakdown and a "Trail legends" board.
-- **A painted scene** drawn procedurally, with terrain that changes by region and season, plus rain, snow and blizzards.
+The game is built to be played by clicking, with reading second.
+
+- **A full interactive trail map.** Real geography from Missouri to Oregon: rivers, mountain ranges, the homelands of the nations along the route, and every landmark. The wagon moves along the path. Drag to pan, pinch or use the buttons to zoom, and click a landmark for details. Both forks show until you choose one.
+- **A trail strip with things to click while you travel.** Pick up berries, herbs, lost cargo, springs and shot pouches. Chase off rattlesnakes and clear boulders before the wagon reaches them.
+- **Interactive tasks:**
+  - Steer the wagon across rivers.
+  - Fix broken wheels and axles by clicking the bolts.
+  - Forage, but avoid the poisonous baneberries.
+  - Fish.
+  - Hunt.
+  - Raft the Columbia.
+  - Sketch Chimney Rock and carve your mark on Independence Rock.
+- **Camp.** Give each traveler a job for the night with one click: rest, forage, tend oxen, fix the wagon, find herbs, scout ahead or cook.
+- **17 trail goals** with badges and bonus points, from reaching Independence Rock by the Fourth of July to bringing everyone to Oregon.
+- **Party cards.** Click a traveler to give medicine or let them ride in the wagon.
+- **Choice events.** A stranger's shortcut, an abandoned wagon, a family in need, a wagon stuck in mud.
+- **Four leaders** with different purses, skills and score multipliers. You also manage pace, rations, weather, illness, oxen and spare parts.
 - **Installable and offline-capable.** It's a progressive web app, and the journey saves automatically in the browser.
 
 ## Run it
@@ -32,10 +41,11 @@ npm run preview   # serve the production build
 
 | Action | Keyboard | Mouse or touch |
 | --- | --- | --- |
-| Travel on or stop | Space | The main button |
+| Travel or stop | Space | The round button on the trail strip |
 | Confirm a dialog | Enter | Tap the highlighted choice |
 | Shoot while hunting | | Click or tap the animal |
-| Steer the raft | ← → or A D | Drag on the river, or hold the arrow buttons |
+| Steer the raft or the wagon at a river | ← → or A D | Drag on the water, or hold the arrow buttons |
+| Fishing | Space | Click when the bobber dips |
 
 ## Project layout
 
@@ -43,10 +53,13 @@ npm run preview   # serve the production build
 src/
   data.js        landmarks, route, professions, diseases, goods, animals
   state.js       game state, derived values and the save slot
-  sim.js         the daily tick, events, rivers, trading and scoring (no DOM)
-  modal.js       dialog queue
-  scene.js       the procedural trail scene
-  screens/       title, setup, store, travel, hunt, raft and ending screens
+  sim.js         the daily tick, events, rivers, camp, finds, trading and scoring (no DOM)
+  goals.js       trail goals and badges
+  map.js         the interactive SVG trail map
+  scene.js       the procedural trail scene and clickable finds
+  icons.js       icon set and party portraits
+  modal.js       dialog queue and toasts
+  screens/       title, setup, store, travel, camp, hunt, raft, minigames and endings
 test/
   sim.test.js    unit tests and whole-game balance checks
   bot.js         a headless player used by the tests

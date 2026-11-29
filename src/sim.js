@@ -1,6 +1,8 @@
 // The trail simulation: weather, the daily tick, sickness and death, events, rivers, trading and scoring.
 // Nothing here touches the DOM; results reach the player through the dialog queue and the journal.
 import { LM, DISEASES, INJURIES, TRADERS, RATION_LBS } from './data.js';
+import { award, bump, goalPoints } from './goals.js';
+import { icon } from './icons.js';
 import { state, date, region, alive, avgHealth, atLm, curLm, nextLm, route, log, haveAmt, addAmt, fmtAmt } from './state.js';
 import { queueModal } from './modal.js';
 import { rnd, rint, chance, pick, pickW, clamp, esc, fmtDate, plural, money } from './util.js';
@@ -47,7 +49,7 @@ export function killPerson(p, cause) {
   log(`${p.name} ${causeText(cause)}.`, 'bad');
   const left = alive().length;
   queueModal({
-    title: `${esc(p.name)} ${causeText(cause)}`, tone: 'bad',
+    title: `${esc(p.name)} ${causeText(cause)}`, tone: 'bad', icon: 'grave',
     body: `<p>${fmtDate(date())}, ${esc(where)}. The party stops to dig a grave beside the trail.</p>
       ${left ? '<label class="muted" for="epitaph">Words for the marker (optional)</label><input type="text" id="epitaph" maxlength="60" placeholder="Gone ahead to Oregon">' : ''}`,
     buttons: [{ label: left ? 'Lay them to rest' : 'Continue', cls: 'primary', act: () => {
@@ -93,11 +95,11 @@ export function advanceDay(mode, opts = {}) {
   const short = !cold ? 0 : s.clothing < living.length ? 2 : s.clothing < living.length * 2 ? 1 : 0;
   const n = nextLm();
   const dry = mode === 'travel' && n && n.dry && !atLm();
-  const dying = [];
+  const dying = [], newlySick = [];
 
   for (const p of living) {
     let d = mode === 'rest' ? 3.5 : 0.6, cause = 'exhaustion';
-    if (mode === 'travel') d += [0, 0, -2.5, -5][s.pace];
+    if (mode === 'travel') d += p.riding ? 1.8 : [0, 0, -2.5, -5][s.pace];
     d += [0, -2.5, -0.8, 0.8][s.rations];
     if (starving) { d -= 8; cause = 'starvation'; }
     if (w.t >= 92) d -= 1.5;
@@ -119,6 +121,7 @@ export function advanceDay(mode, opts = {}) {
     }
     p.health = clamp(p.health + d, 0, 100);
     if (p.health <= 0) { dying.push([p, cause]); continue; }
+    if (p.riding && !p.sick && p.health >= 90) { p.riding = false; log(`${p.name} feels well enough to walk again.`, 'good'); }
     if (!p.sick) {
       const pr = 0.0055 + ((100 - p.health) / 100) * 0.035 + (s.rations === 1 ? 0.008 : 0)
         + (mode === 'travel' && s.pace === 3 ? 0.008 : 0) + (starving ? 0.02 : 0) + (w.kind === 'blizzard' ? 0.01 : 0);
@@ -126,7 +129,7 @@ export function advanceDay(mode, opts = {}) {
         const dz = pickW(DISEASES);
         p.sick = { name: dz.name, sev: dz.sev, days: rint(dz.days[0], dz.days[1]) };
         log(`${p.name} has ${dz.name}.`, 'bad');
-        notices.push(`<b>${esc(p.name)}</b> has come down with ${dz.name}. Resting helps the sick recover.`);
+        newlySick.push(p);
       }
     }
   }
@@ -159,6 +162,7 @@ export function advanceDay(mode, opts = {}) {
       m *= { rockies: 0.8, forest: 0.78, cascades: 0.7 }[reg] || 1;
       m *= { rain: 0.85, storm: 0.7, snow: 0.55, blizzard: 0.2 }[w.kind] || 1;
       m *= 0.7 + 0.3 * avgHealth() / 100;
+      m *= 1 - 0.05 * alive().filter((p) => p.riding).length;
       m *= rnd(0.88, 1.12);
       m = Math.max(1, Math.round(m));
       const toGo = n.mile - s.miles;
@@ -169,12 +173,22 @@ export function advanceDay(mode, opts = {}) {
     }
   }
 
-  if (notices.length) queueModal({ title: fmtDate(date()), tone: 'bad', body: notices.map((t) => `<p>${t}</p>`).join('') });
+  if (notices.length) queueModal({ title: fmtDate(date()), tone: 'bad', icon: notices.some((t) => /come down/.test(t)) ? 'sick' : 'journal', body: notices.map((t) => `<p>${t}</p>`).join('') });
+  newlySick.forEach((p) => queueModal({
+    title: `${esc(p.name)} has ${esc(p.sick.name)}`, tone: 'bad', icon: 'sick',
+    body: `<p>${fmtDate(date())}. What should we do?</p>`,
+    buttons: [
+      { label: `${icon('medicine', 22)}<span>Give medicine <small>${s.medicine} left</small></span>`, cls: 'big', disabled: s.medicine < 1, act: () => useMedicine(p) },
+      { label: `${icon('ride', 22)}<span>Ride in the wagon <small>Heals while you travel</small></span>`, cls: 'big', act: () => { p.riding = true; } },
+      { label: `${icon('walk', 22)}<span>Keep going <small>Rest or treat them later</small></span>`, cls: 'big' },
+    ],
+  }));
   dying.forEach(([p, c]) => killPerson(p, c));
   if (!opts.noEvents && alive().length) {
-    if (mode === 'travel' && !res.arrived && !res.blocked && chance(0.11)) rollEvent('travel');
+    if (mode === 'travel' && !res.arrived && !res.blocked && chance(s.scouted > 0 ? 0.07 : 0.11)) rollEvent('travel');
     else if (mode === 'rest' && chance(0.03)) rollEvent('rest');
   }
+  if (mode === 'travel' && s.scouted > 0) s.scouted--;
   if (res.arrived) s.legIdx++;
   return res;
 }
@@ -183,8 +197,12 @@ export function passDays(n, mode = 'wait') {
 }
 
 // ---------- random events ----------
+const EV_ICONS = [[/wheel|axle|tongue/i, 'repair'], [/\box\b|oxen|lame/i, 'oxen'], [/thie/i, 'crate'], [/trail|shortcut/i, 'compass'], [/berr/i, 'forage'],
+  [/wagon/i, 'wagon'], [/fog/i, 'cloud'], [/hail/i, 'storm'], [/hurt|bite/i, 'injury'], [/water/i, 'spring'], [/fire/i, 'camp'], [/grave/i, 'grave'],
+  [/buffalo/i, 'bison'], [/friend|family/i, 'party'], [/missing/i, 'scout'], [/mud/i, 'wagon']];
+const evIcon = (t) => (EV_ICONS.find(([re]) => re.test(t)) || [0, 'info'])[1];
 function ev(title, body, tone = '') {
-  queueModal({ title, body: `<p>${body}</p>`, tone });
+  queueModal({ title, body: `<p>${body}</p>`, tone, icon: evIcon(title) });
   log(title + '.', tone === 'bad' ? 'bad' : tone === 'good' ? 'good' : '');
 }
 export function rollEvent(mode) {
@@ -222,10 +240,42 @@ export function rollEvent(mode) {
       ev('Wild berries', `The children found chokecherries and wild currants along a creek. You gathered ${f} lbs of fruit.`, 'good');
     } },
     { w: mode === 'travel' ? 1.2 : 0, run() {
-      const it = pick(['food', 'clothing', 'ammo', 'wheel', 'axle', 'tongue']);
-      const n = { food: rint(20, 60), clothing: rint(1, 2), ammo: rint(1, 3) * 10, wheel: 1, axle: 1, tongue: 1 }[it];
-      addAmt(it, n);
-      ev('An abandoned wagon', `A wagon sits stripped beside the trail, its owners long gone. You salvage ${fmtAmt(it, n)}.`, 'good');
+      choice('An abandoned wagon', 'wagon', 'A wagon sits beside the trail, its owners long gone. Something might be left inside, or something might be living in it.', [
+        { label: 'Search it', icon: 'scout', act: () => {
+          if (chance(0.22)) {
+            const c = alive().filter((p) => !p.sick);
+            const p = c.length ? pick(c) : null;
+            if (p) { p.sick = { ...INJURIES[0], days: rint(3, 6) }; p.health = clamp(p.health - 12, 1, 100); }
+            ev('Rattlesnake!', p ? `A rattlesnake was coiled under the seat. ${p.name} was bitten.` : 'A rattlesnake was coiled under the seat. You backed away.', 'bad');
+            return;
+          }
+          const it = pick(['food', 'clothing', 'ammo', 'wheel', 'axle', 'tongue', 'medicine']);
+          const n = { food: rint(20, 60), clothing: rint(1, 2), ammo: rint(1, 3) * 10, wheel: 1, axle: 1, tongue: 1, medicine: 1 }[it];
+          addAmt(it, n);
+          ev('Salvage', `You found ${fmtAmt(it, n)} in the wagon.`, 'good');
+        } },
+        { label: 'Leave it alone', icon: 'walk' },
+      ]);
+    } },
+    { w: mode === 'travel' ? 0.9 : 0, run() {
+      const n = nextLm();
+      choice('A shortcut?', 'compass', `A man on a mule swears he knows a shortcut to ${LM[n.id].name}. He has a friendly face and a bottle in his coat.`, [
+        { label: 'Take the shortcut', icon: 'compass', act: () => {
+          if (chance(0.55)) { const g = Math.min(rint(15, 30), n.mile - s.miles - 1); s.miles += Math.max(0, g); ev('It worked', `The shortcut saved about ${g} miles.`, 'good'); }
+          else { const d = rint(2, 4); ev('Lost on the shortcut', `The "shortcut" ran into a gully. It took ${plural(d, 'day')} to get back to the road.`, 'bad'); passDays(d); }
+        } },
+        { label: 'Stay on the road', icon: 'walk' },
+      ]);
+    } },
+    { w: 0.8, run() {
+      choice('A family in need', 'party', 'A family beside the trail has run out of food. Their youngest is sick. They ask if you can spare anything.', [
+        { label: 'Share 30 lbs of food', icon: 'food', disabled: s.food < 30, act: () => {
+          s.food -= 30;
+          if (chance(0.5)) { s.medicine++; ev('Thank you', 'They had nothing but a bottle of medicine, and they insisted you take it.', 'good'); }
+          else ev('Thank you', 'They thank you over and over. The children wave until you are out of sight.', 'good');
+        } },
+        { label: 'Keep moving', icon: 'walk' },
+      ]);
     } },
     { w: mode === 'travel' ? 0.9 : 0, run() { ev('Heavy fog', 'Fog rolled in so thick you could not see the lead oxen. You lost a day.'); passDays(1); } },
     { w: plains && mo >= 4 && mo <= 7 ? 1.2 : 0, run() {
@@ -270,7 +320,12 @@ export function rollEvent(mode) {
       ev(`${p.name} is missing`, `${p.name} wandered off after a stray ox and didn't come back. You searched ${plural(d, 'day')} before finding them.`, 'bad');
       passDays(d);
     } },
-    { w: mode === 'travel' && plains && mo <= 5 ? 0.9 : 0, run() { ev('Stuck in mud', 'The road is a mire. You spent the day doubling teams to drag the wagon out.'); passDays(1); } },
+    { w: mode === 'travel' && plains && mo <= 5 ? 0.9 : 0, run() {
+      choice('Stuck in mud', 'wagon', 'The wheels are sunk to the hubs.', [
+        { label: 'Hitch every ox and pull', icon: 'oxen', act: () => { s.oxenHealth = clamp(s.oxenHealth - 14, 0, 100); ev('Pulled free', 'The oxen strained and the wagon lurched out. The team is worn out.'); } },
+        { label: 'Unload and push (1 day)', icon: 'party', act: () => { ev('Pushed free', 'You unloaded everything, pushed the wagon out and loaded it again. It took all day.'); passDays(1); } },
+      ]);
+    } },
   ];
   pickW(list).run();
 }
@@ -345,15 +400,16 @@ export function crossRiver(method) {
       }
     }
   } else lines.push(`The wagon made it across ${L.name.replace(' Crossing', '')} without trouble.`);
+  if (tone === 'bad') s.stats.riverMishap = true;
   log(`${title} at ${L.name}.`, tone);
-  if (lines.length) queueModal({ title, tone, body: lines.map((l) => `<p>${l}</p>`).join('') });
+  if (lines.length) queueModal({ title, tone, icon: 'river', body: lines.map((l) => `<p>${l}</p>`).join('') });
   s.riverDone = true;
   s.river = null;
 }
 
 // ---------- trading ----------
-const TITEMS = ['oxen', 'food', 'clothing', 'ammo', 'wheel', 'axle', 'tongue'];
-const amtFor = (it) => ({ oxen: 1, food: rint(4, 12) * 10, clothing: rint(1, 3), ammo: rint(2, 5) * 10, wheel: 1, axle: 1, tongue: 1 })[it];
+const TITEMS = ['oxen', 'food', 'clothing', 'ammo', 'wheel', 'axle', 'tongue', 'medicine'];
+const amtFor = (it) => ({ oxen: 1, food: rint(4, 12) * 10, clothing: rint(1, 3), ammo: rint(2, 5) * 10, wheel: 1, axle: 1, tongue: 1, medicine: rint(1, 2) })[it];
 export function genOffer() {
   const s = state;
   const give = s.broken && chance(0.6) ? s.broken : s.oxen < 2 && chance(0.6) ? 'oxen' : pick(TITEMS);
@@ -371,6 +427,7 @@ export function acceptOffer(o) {
     s.broken = null;
   } else log(`Traded ${fmtAmt(o.want, o.wn)} for ${fmtAmt(o.give, o.gn)}.`);
   s.tradeOffer = null;
+  bump('trades');
 }
 
 // ---------- scoring ----------
@@ -384,10 +441,219 @@ export function computeScore() {
   rows.push([`${plural(s.clothing, 'set')} of clothing`, s.clothing * 2]);
   rows.push([`${s.ammo} rounds`, Math.floor(s.ammo / 20)]);
   rows.push([`${s.food} lbs of food`, Math.floor(s.food / 25)]);
+  rows.push([plural(s.medicine, 'bottle') + ' of medicine', s.medicine * 2]);
   rows.push([`${money(s.money)} cash`, Math.floor(s.money / 5)]);
-  if (date().getMonth() <= 8) rows.push(['Arrived before October', 250]);
+  const gp = goalPoints();
+  if (gp) rows.push([plural(Object.keys(s.goals).length, 'trail goal'), gp]);
   const sub = rows.reduce((t, r) => t + r[1], 0);
   return { rows, sub, total: Math.round(sub * s.mult) };
 }
 
 export const routeEnd = () => route()[route().length - 1];
+
+// ---------- choice events ----------
+/** Queue a dialog with big choice buttons. Each option: { label, icon, act, disabled }. */
+function choice(title, ic, body, options) {
+  queueModal({
+    title, icon: ic, tone: 'lm', body: `<p>${body}</p>`,
+    buttons: options.map((o) => ({ label: `${icon(o.icon || 'check', 22)}<span>${o.label}</span>`, cls: 'big', act: o.act, disabled: o.disabled })),
+  });
+  log(title + '.');
+}
+
+// ---------- medicine and riding ----------
+/** Treat a sick or hurt traveler. Returns a short result line, or null if it can't be done. */
+export function useMedicine(p) {
+  const s = state;
+  if (!p.alive || !p.sick || s.medicine < 1) return null;
+  s.medicine--;
+  const injury = p.sick.name.startsWith('a ');
+  p.sick.days = injury ? Math.max(1, p.sick.days - 5) : Math.max(1, Math.ceil(p.sick.days / 3));
+  p.sick.sev = Math.round(p.sick.sev * 0.6);
+  p.health = clamp(p.health + 10, 0, 100);
+  bump('cures');
+  log(`Gave ${p.name} medicine for ${p.sick.name.replace(/^a /, '')}.`, 'good');
+  return `${p.name} is feeling better already.`;
+}
+
+// ---------- the interactive river crossing ----------
+/** Apply the result of the river-crossing game: hits on debris and whether the wagon was swept away. */
+export function crossingResult(method, { hits, swept }) {
+  const s = state, L = LM[curLm().id];
+  const lines = [];
+  let title = 'Safely across', tone = 'good';
+  if (swept) {
+    title = 'The wagon was swept away'; tone = 'bad';
+    const f = Math.round(s.food * rnd(0.25, 0.5)), c = Math.min(s.clothing, rint(1, 3)), a = Math.min(s.ammo, rint(2, 6) * 10);
+    s.food -= f; s.clothing -= c; s.ammo -= a;
+    lines.push(`The current tore the wagon downstream before you dragged it ashore. You lost ${f} lbs of food, ${plural(c, 'set')} of clothing and ${a} rounds.`);
+    if (s.oxen > 1 && chance(0.4)) { s.oxen--; lines.push('One ox drowned.'); }
+    if (chance(0.3) && alive().length) {
+      queueModal({ title, tone, icon: 'river', body: lines.map((l) => `<p>${l}</p>`).join('') });
+      lines.length = 0;
+      killPerson(pick(alive()), 'drowning');
+    }
+    passDays(1);
+  } else if (hits) {
+    title = 'Across, but battered'; tone = 'bad';
+    const lost = [];
+    for (let i = 0; i < hits; i++) {
+      const it = pick(['food', 'food', 'clothing', 'ammo']);
+      const n = it === 'food' ? Math.round(s.food * rnd(0.04, 0.09)) : it === 'ammo' ? Math.min(s.ammo, 10) : Math.min(s.clothing, 1);
+      if (n) { addAmt(it, -n); lost.push(fmtAmt(it, n)); }
+    }
+    lines.push(`Driftwood slammed the wagon ${plural(hits, 'time')}. ${lost.length ? `Lost: ${lost.join(', ')}.` : 'Nothing was lost.'}`);
+  } else {
+    lines.push(`A clean crossing of ${L.name.replace(' Crossing', '')}. ${method === 'float' ? 'The caulked wagon floated like a boat.' : 'The oxen never lost their footing.'}`);
+  }
+  if (tone === 'bad') s.stats.riverMishap = true;
+  log(`${title} at ${L.name}.`, tone);
+  if (lines.length) queueModal({ title, tone, icon: 'river', body: lines.map((l) => `<p>${l}</p>`).join('') });
+  s.riverDone = true;
+  s.river = null;
+}
+
+// ---------- repairs from the repair game ----------
+export function finishRepair(ok) {
+  const s = state, part = s.broken;
+  advanceDay('wait', { noEvents: true });
+  if (ok) { s.broken = null; log(`Repaired the ${part}.`, 'good'); }
+  else log(`Repairs on the ${part} failed.`, 'bad');
+}
+
+// ---------- trail finds and hazards ----------
+export const FINDS = {
+  berries: { good: true, w: 4, label: 'Berries' },
+  herbs: { good: true, w: 2.2, label: 'Herbs' },
+  crate: { good: true, w: 1.8, label: 'Lost cargo' },
+  spring: { good: true, w: 1.4, label: 'Fresh spring' },
+  pouch: { good: true, w: 1.3, label: 'Shot pouch' },
+  snake: { good: false, w: 2.4, label: 'Rattlesnake' },
+  boulder: { good: false, w: 2, label: 'Boulder' },
+};
+/** Collect a find (or clear a hazard). Returns the short "+12 food" style text. */
+export function collectFind(kind) {
+  const s = state;
+  if (kind === 'snake') { bump('snakes'); return 'Snake chased off'; }
+  if (kind === 'boulder') return 'Rock cleared';
+  bump('finds');
+  if (kind === 'berries') { const n = rint(8, 22); s.food += n; return `+${n} lbs food`; }
+  if (kind === 'herbs') { s.medicine++; return '+1 medicine'; }
+  if (kind === 'spring') { alive().forEach((p) => (p.health = clamp(p.health + 4, 0, 100))); return '+4 health'; }
+  if (kind === 'pouch') { const n = rint(1, 2) * 10; s.ammo += n; return `+${n} rounds`; }
+  const it = pick(['food', 'clothing', 'ammo', 'wheel', 'axle', 'tongue']);
+  const n = { food: rint(20, 40), clothing: 1, ammo: 20, wheel: 1, axle: 1, tongue: 1 }[it];
+  addAmt(it, n);
+  return '+' + fmtAmt(it, n);
+}
+/** A hazard the player didn't clear reached the wagon. */
+export function hazardHit(kind) {
+  const s = state;
+  if (kind === 'snake' && chance(0.45)) {
+    const c = alive().filter((p) => !p.sick);
+    if (!c.length) return;
+    const p = pick(c);
+    p.sick = { ...INJURIES[0], days: rint(3, 6) };
+    p.health = clamp(p.health - 12, 1, 100);
+    ev(`${p.name} was bitten`, `A rattlesnake struck from the grass beside the trail. ${p.name} has a snakebite. Medicine will help.`, 'bad');
+  }
+  if (kind === 'boulder' && chance(0.4)) {
+    const part = pick(['wheel', 'axle', 'tongue']);
+    if (s.parts[part] > 0) { s.parts[part]--; ev(`Broken wagon ${part}`, `The wagon slammed into a boulder and cracked a ${part}. You fitted a spare.`); }
+    else { s.broken = part; ev(`Broken wagon ${part}`, `The wagon hit a boulder and broke a ${part}. You have no spare. Repair it or trade for one.`, 'bad'); }
+  }
+}
+
+// ---------- camp duties ----------
+export const DUTIES = [
+  { id: 'rest', icon: 'rest', label: 'Rest', note: 'Heals the most. The only job for the sick.' },
+  { id: 'forage', icon: 'forage', label: 'Forage', note: 'Gather roots, greens and berries for food.' },
+  { id: 'oxen', icon: 'oxen', label: 'Tend oxen', note: 'Graze and water the team.' },
+  { id: 'repair', icon: 'repair', label: 'Fix wagon', note: 'Mend a broken part, or whittle a spare.' },
+  { id: 'herbs', icon: 'herbs', label: 'Find herbs', note: 'Chance of medicine.' },
+  { id: 'scout', icon: 'scout', label: 'Scout ahead', note: 'Fewer surprises for 3 days.' },
+  { id: 'cook', icon: 'camp', label: 'Cook a hot meal', note: 'Everyone heals a little. Uses extra food.' },
+];
+/** Spend a night in camp. assign: array of duty ids, one per party member (dead members ignored). Returns result lines. */
+export function campNight(assign) {
+  const s = state, reg = region(), mo = date().getMonth();
+  const out = [];
+  advanceDay('wait', { noEvents: true });
+  const people = s.party.map((p, i) => [p, assign[i]]).filter(([p]) => p.alive);
+  const cooks = people.filter(([, d]) => d === 'cook').length;
+  for (const [p, d] of people) {
+    if (d === 'rest' || p.sick) {
+      p.health = clamp(p.health + (p.sick ? 6 : 8), 0, 100);
+      if (p.sick) p.sick.days = Math.max(1, p.sick.days - 1);
+      out.push({ icon: 'rest', text: `${p.name} rested` });
+    } else if (d === 'forage') {
+      const n = rint(5, 14) + (mo >= 5 && mo <= 8 ? 8 : 0) + (reg === 'desert' ? -4 : 0);
+      s.food += Math.max(2, n);
+      out.push({ icon: 'forage', text: `${p.name} gathered ${Math.max(2, n)} lbs of food` });
+    } else if (d === 'oxen') {
+      s.oxenHealth = clamp(s.oxenHealth + 12, 0, 100);
+      out.push({ icon: 'oxen', text: `${p.name} tended the oxen` });
+    } else if (d === 'repair') {
+      if (s.broken) {
+        if (chance(s.prof === 'smith' ? 0.75 : 0.4)) { out.push({ icon: 'repair', text: `${p.name} repaired the ${s.broken}` }); log(`${p.name} repaired the ${s.broken}.`, 'good'); s.broken = null; }
+        else out.push({ icon: 'repair', text: `${p.name} worked on the ${s.broken}, but it still won't hold` });
+      } else if (chance(reg === 'forest' || reg === 'cascades' ? 0.4 : 0.2)) {
+        const part = pick(['tongue', 'axle']);
+        s.parts[part]++;
+        out.push({ icon: 'repair', text: `${p.name} whittled a spare ${part}` });
+      } else out.push({ icon: 'repair', text: `${p.name} greased the axles and checked the wheels` });
+    } else if (d === 'herbs') {
+      if (chance(reg === 'desert' ? 0.3 : 0.5)) { s.medicine++; out.push({ icon: 'herbs', text: `${p.name} found medicinal herbs (+1 medicine)` }); }
+      else out.push({ icon: 'herbs', text: `${p.name} searched for herbs but found none` });
+    } else if (d === 'scout') {
+      s.scouted = 3;
+      const n = nextLm();
+      out.push({ icon: 'scout', text: `${p.name} scouted the trail: ${n ? `${Math.round(n.mile - s.miles)} miles to ${LM[n.id].name}` : 'the end is near'}` });
+    } else if (d === 'cook') {
+      out.push({ icon: 'camp', text: `${p.name} cooked supper` });
+    }
+  }
+  if (cooks) {
+    const need = alive().length;
+    if (s.food >= need) {
+      s.food -= need;
+      alive().forEach((p) => (p.health = clamp(p.health + 5, 0, 100)));
+      out.push({ icon: 'heart', text: 'A hot meal lifted everyone (+5 health)' });
+    }
+  }
+  log('Made camp for the night.');
+  return out;
+}
+
+// ---------- landmark activities ----------
+export const LM_TASKS = {
+  bigblue: { label: 'Fill barrels at Alcove Spring', icon: 'spring', run: () => { alive().forEach((p) => (p.health = clamp(p.health + 6, 0, 100))); return 'Cold, clean water. Everyone feels better (+6 health).'; } },
+  kearny: { label: 'Mail a letter home', icon: 'letter', goal: 'letter', run: () => { state.money = Math.max(0, state.money - 0.25); return 'For 25 cents the post carries your letter east. Someone back home will know you made it this far.'; } },
+  chimney: { label: 'Sketch Chimney Rock', icon: 'pencil', game: 'sketch', goal: 'sketch' },
+  laramie: { label: 'Trade for moccasins', icon: 'clothing', run: () => {
+    if (state.money < 6) return null;
+    state.money -= 6; state.clothing += 2;
+    return 'A Lakota woman trades you two pairs of beaded moccasins and leggings for $6 in goods (+2 clothing).';
+  } },
+  indrock: { label: 'Carve your mark', icon: 'chisel', game: 'carve', goal: 'carve' },
+  southpass: { label: 'Drink from Pacific Springs', icon: 'spring', goal: 'divide', run: () => { alive().forEach((p) => (p.health = clamp(p.health + 4, 0, 100))); return 'The first water you have tasted that flows to the Pacific (+4 health).'; } },
+  soda: { label: 'Taste the springs', icon: 'spring', goal: 'soda', run: () => { alive().forEach((p) => (p.health = clamp(p.health + 5, 0, 100))); return 'It fizzes on the tongue. The children ask for more (+5 health).'; } },
+  bluemts: { label: 'Cut timber for a spare axle', icon: 'timber', run: () => { passDays(1); state.parts.axle++; return 'A day with the axe gives you a stout new axle (+1 spare axle).'; } },
+};
+/** Do a one-time landmark activity that doesn't need a minigame. Returns the result text or null. */
+export function doLandmarkTask(id) {
+  const s = state, t = LM_TASKS[id];
+  if (!t || s.tasksDone[id]) return null;
+  const text = t.run ? t.run() : '';
+  if (text === null) return null;
+  s.tasksDone[id] = true;
+  if (t.goal) award(t.goal);
+  log(t.label + '.', 'good');
+  return text;
+}
+export function completeTaskGame(id) {
+  const t = LM_TASKS[id];
+  state.tasksDone[id] = true;
+  if (t.goal) award(t.goal);
+  log(t.label + '.', 'good');
+}

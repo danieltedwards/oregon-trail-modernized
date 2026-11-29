@@ -12,13 +12,14 @@ export const ui = { screen: 'title', demoRegion: 'plains' };
 
 export function newState(prof, names, month) {
   return {
-    v: 1,
+    v: 2,
     prof: prof.id, mult: prof.mult, money: prof.cash, startCash: prof.cash,
     party: names.map((n) => ({ name: n, health: 100, alive: true, sick: null })),
     startMonth: month, day: 0, miles: 0, legIdx: 0, branch: null, final: null,
     food: 0, oxen: 0, oxenHealth: 100, clothing: 0, ammo: 0, parts: { wheel: 0, axle: 0, tongue: 0 },
     pace: 1, rations: 3, weather: { t: 58, kind: 'clear' }, broken: null, log: [], deaths: [],
     riverDone: false, river: null, traveling: false, busy: false, tradeOffer: null, tipIdx: 0,
+    medicine: 0, goals: {}, newGoals: [], stats: {}, tasksDone: {}, scouted: 0, speed: 1,
   };
 }
 
@@ -55,7 +56,7 @@ export function log(text, tone = '') {
 
 export function haveAmt(it) {
   const s = state;
-  return it === 'oxen' ? s.oxen : it === 'food' ? s.food : it === 'clothing' ? s.clothing : it === 'ammo' ? s.ammo : s.parts[it];
+  return it === 'oxen' ? s.oxen : it === 'food' ? s.food : it === 'clothing' ? s.clothing : it === 'ammo' ? s.ammo : it === 'medicine' ? s.medicine : s.parts[it];
 }
 export function addAmt(it, n) {
   const s = state;
@@ -63,6 +64,7 @@ export function addAmt(it, n) {
   else if (it === 'food') s.food = Math.max(0, s.food + n);
   else if (it === 'clothing') s.clothing = Math.max(0, s.clothing + n);
   else if (it === 'ammo') s.ammo = Math.max(0, s.ammo + n);
+  else if (it === 'medicine') s.medicine = Math.max(0, s.medicine + n);
   else s.parts[it] = Math.max(0, s.parts[it] + n);
 }
 export function fmtAmt(it, n) {
@@ -70,6 +72,7 @@ export function fmtAmt(it, n) {
     : it === 'food' ? `${n} lbs of food`
     : it === 'clothing' ? plural(n, 'set') + ' of clothing'
     : it === 'ammo' ? plural(n, 'round')
+    : it === 'medicine' ? plural(n, 'bottle') + ' of medicine'
     : plural(n, 'wagon ' + it);
 }
 export const lmName = (lm) => LM[lm.id].name;
@@ -85,7 +88,7 @@ export function saveGame() {
 export function loadGame() {
   try {
     const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
-    return s && s.v === 1 && Array.isArray(s.party) ? s : null;
+    return s && s.v === 2 && Array.isArray(s.party) ? s : null;
   } catch {
     return null;
   }

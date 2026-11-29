@@ -4,8 +4,10 @@ import { state, ui, date, region, alive, log } from '../state.js';
 import { advanceDay } from '../sim.js';
 import { scenePalette } from '../scene.js';
 import { openModal, queueModal } from '../modal.js';
+import { icon } from '../icons.js';
 import { show } from './show.js';
-import { travelScreen, stopTravel, settle } from './travel.js';
+import { stopTravel, backToTrail } from './travel.js';
+import { award } from '../goals.js';
 
 const HUNT_SECONDS = 30;
 const carryLimit = () => Math.min(200, alive().length * 50);
@@ -13,12 +15,12 @@ const carryLimit = () => Math.min(200, alive().length * 50);
 export function huntIntro() {
   const s = state;
   if (s.ammo <= 0) {
-    openModal({ title: 'No ammunition', tone: 'bad', body: '<p>You have no rounds left. Buy or trade for ammunition first.</p>' });
+    openModal({ title: 'No ammunition', tone: 'bad', icon: 'ammo', body: '<p>You have no rounds left. Buy or trade for ammunition first.</p>' });
     return;
   }
-  openModal({ title: 'Go hunting', body: `<p>Hunting takes the rest of the day. Click or tap an animal to fire; each shot uses a round. Big game moves slowly; small game is quick. Aim for the body.</p>
+  openModal({ title: 'Go hunting', icon: 'hunt', body: `<p>Hunting takes the rest of the day. Click or tap an animal to fire; each shot uses a round. Big game moves slowly; small game is quick. Aim for the body.</p>
     <p class="muted">You have ${s.ammo} rounds and ${HUNT_SECONDS} seconds. Your party can carry ${carryLimit()} lbs of meat back to the wagon.</p>`,
-    buttons: [{ label: 'Head out', cls: 'primary', act: huntScreen }, { label: 'Cancel' }] });
+    buttons: [{ label: `${icon('hunt', 22)}<span>Head out</span>`, cls: 'big hot', act: huntScreen }, { label: 'Not now' }] });
 }
 
 function huntScreen() {
@@ -162,11 +164,11 @@ function huntScreen() {
     kills.forEach((k) => (tally[k] = (tally[k] || 0) + 1));
     const killTxt = Object.entries(tally).map(([k, n]) => `${n} ${k}`).join(', ');
     log(got ? `Hunted ${got} lbs of meat${killTxt ? ` (${killTxt})` : ''}.` : 'A day of hunting brought back nothing.', got ? 'good' : '');
-    queueModal({ title: got ? 'Back to camp' : 'Empty-handed', tone: got ? 'good' : '',
+    queueModal({ title: got ? 'Back to camp' : 'Empty-handed', tone: got ? 'good' : '', icon: 'hunt',
       body: `<p>${killTxt ? `You shot ${killTxt} for ${meat} lbs of meat.` : `You fired ${plural(shots, 'shot')} and brought nothing down.`}${meat > carry ? ` The party could only carry ${carry} lbs back to the wagon. The rest was left for the wolves.` : ''}</p>` });
+    if (tally.bison) award('bison');
     advanceDay('hunt', { noEvents: true });
-    travelScreen();
-    settle();
+    backToTrail();
   }
   $('#hEnd').onclick = end;
   requestAnimationFrame((t) => { last = t; frame(t); });

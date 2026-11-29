@@ -9,7 +9,7 @@ import { finish, gameOver } from './end.js';
 const DURATION = 42; // seconds on the river
 
 export function raftIntro() {
-  openModal({ title: 'Down the Columbia', tone: 'lm',
+  openModal({ title: 'Down the Columbia', tone: 'lm', icon: 'raft',
     body: '<p>You lash the wagon onto a raft of logs and push off into the gorge. Steer around the rocks and stay off the banks.</p><p class="muted">Use the arrow keys or A and D, drag on the river, or hold the buttons under it.</p>',
     buttons: [{ label: 'Push off', cls: 'primary', act: raftScreen }] });
 }
@@ -149,7 +149,7 @@ function raftScreen() {
     done = true;
     removeEventListener('keydown', kd);
     removeEventListener('keyup', ku);
-    queueModal({ title: hits ? 'Through the gorge' : 'A clean run', tone: hits ? '' : 'good',
+    queueModal({ title: hits ? 'Through the gorge' : 'A clean run', tone: hits ? '' : 'good', icon: 'raft',
       body: `<p>${hits ? `The raft struck ${plural(hits, 'time')}. Lost: ${losses.join('; ')}.` : 'You threaded every rock. The raft slid out of the gorge without a scratch.'}</p><p>Below the Cascades rapids you portage around the falls and float on to Fort Vancouver, then up the Willamette.</p>` });
     passDays(rint(3, 5));
     const r = route();

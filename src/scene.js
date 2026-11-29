@@ -4,7 +4,7 @@ import { LM } from './data.js';
 import { state, date, region, curLm, nextLm } from './state.js';
 import { hash1, fbm, mix, rgb } from './util.js';
 
-export const scene = { canvas: null, ctx: null, dpr: 1, disp: 0, demo: 0, last: 0 };
+export const scene = { canvas: null, ctx: null, dpr: 1, disp: 0, demo: 0, last: 0, finds: [], pops: [], hooks: [], onHazard: null, onMiss: null, geom: null };
 const PXM = 14; // pixels per mile on the near layer
 
 export function attachScene(slot) {
@@ -218,6 +218,8 @@ function drawScene(dt) {
   }
 
   drawWagon(ctx, wagonX, ty + 4, cam, moving, cam * 0.09, state ? state.oxen : 4, state ? state.broken : null);
+  scene.geom = { W, H, wagonX, gy, ty };
+  if (state) drawFinds(ctx, W, H, wagonX, gy, dm, now);
 
   // weather
   const wk = P.w.kind;
@@ -365,12 +367,107 @@ function drawLandmark(ctx, L, x, y, H, P) {
   ctx.restore();
 }
 
+// ---------- trail finds: things to click while the wagon rolls ----------
+export function spawnFind(kind) {
+  const g = scene.geom;
+  if (!g) return;
+  const ahead = (g.wagonX + 30) / PXM; // just off the left (west) edge
+  const onTrail = kind === 'snake' || kind === 'boulder';
+  scene.finds.push({ kind, mile: scene.disp + ahead + Math.random() * 6, yf: onTrail ? null : 0.12 + Math.random() * 0.8, t: Math.random() * 6, hit: false });
+}
+export function clearFinds() { scene.finds = []; scene.pops = []; }
+/** The find under a click, in page coordinates, or null. */
+export function findAt(clientX, clientY) {
+  const c = scene.canvas, g = scene.geom;
+  if (!c || !g) return null;
+  const r = c.getBoundingClientRect();
+  const x = ((clientX - r.left) / r.width) * g.W, y = ((clientY - r.top) / r.height) * g.H;
+  let best = null, bd = 1e9;
+  for (const f of scene.finds) {
+    if (f.hit) continue;
+    const fx = g.wagonX - (f.mile - scene.disp) * PXM, fy = findY(f, g);
+    const d = Math.hypot(fx - x, fy - 10 - y);
+    if (d < 34 && d < bd) { bd = d; best = { f, x: fx, y: fy }; }
+  }
+  return best;
+}
+export function popText(x, y, text, good = true) { scene.pops.push({ x, y, text, good, t: 0 }); }
+const findY = (f, g) => (f.yf === null ? g.ty + 2 : g.gy + 6 + f.yf * (g.H - g.gy - 12));
+
+function drawFinds(ctx, W, H, wagonX, gy, dm, now) {
+  const g = scene.geom;
+  for (let i = scene.finds.length - 1; i >= 0; i--) {
+    const f = scene.finds[i];
+    const x = wagonX - (f.mile - dm) * PXM, y = findY(f, g);
+    if (!f.hit && f.yf === null && x > wagonX - 128) { f.hit = true; scene.onHazard?.(f.kind); }
+    if (x > W + 40 || f.hit) {
+      if (!f.hit && f.yf !== null) scene.onMiss?.(f.kind);
+      scene.finds.splice(i, 1);
+      continue;
+    }
+    drawFind(ctx, f.kind, x, y, now + f.t);
+  }
+  for (let i = scene.pops.length - 1; i >= 0; i--) {
+    const p = scene.pops[i];
+    p.t += 1 / 60;
+    if (p.t > 1.4) { scene.pops.splice(i, 1); continue; }
+    ctx.globalAlpha = Math.min(1, 1.6 - p.t);
+    ctx.font = '700 15px "Libre Franklin", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = 'rgba(20,28,32,.85)';
+    ctx.strokeText(p.text, p.x, p.y - p.t * 40);
+    ctx.fillStyle = p.good ? '#f6d48a' : '#ffb4a2';
+    ctx.fillText(p.text, p.x, p.y - p.t * 40);
+    ctx.globalAlpha = 1;
+    ctx.textAlign = 'start';
+  }
+}
+function drawFind(ctx, kind, x, y, t) {
+  const bad = kind === 'snake' || kind === 'boulder';
+  const pulse = 0.5 + 0.5 * Math.sin(t * 5);
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.strokeStyle = bad ? `rgba(240,96,72,${0.55 + pulse * 0.4})` : `rgba(255,214,120,${0.5 + pulse * 0.4})`;
+  ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.ellipse(0, -8, 22 + pulse * 3, 15 + pulse * 2, 0, 0, 7); ctx.stroke();
+  if (kind === 'berries') {
+    ctx.fillStyle = '#3e6a35'; ctx.beginPath(); ctx.ellipse(0, -8, 14, 10, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#c9283a';
+    for (const [a, b] of [[-6, -10], [3, -13], [7, -6], [-2, -4], [-8, -3], [5, -16]]) { ctx.beginPath(); ctx.arc(a, b, 2.6, 0, 7); ctx.fill(); }
+  } else if (kind === 'herbs') {
+    ctx.strokeStyle = '#4d7a3a'; ctx.lineWidth = 2;
+    ctx.beginPath(); for (const a of [-8, -3, 2, 7]) { ctx.moveTo(a * 0.4, 0); ctx.lineTo(a, -16); } ctx.stroke();
+    ctx.fillStyle = '#f4f1e4'; for (const a of [-8, -3, 2, 7]) { ctx.beginPath(); ctx.arc(a, -17, 3, 0, 7); ctx.fill(); }
+  } else if (kind === 'crate') {
+    ctx.fillStyle = '#8a5d34'; ctx.fillRect(-11, -20, 22, 18);
+    ctx.strokeStyle = '#5a3a1e'; ctx.lineWidth = 1.5; ctx.strokeRect(-11, -20, 22, 18);
+    ctx.beginPath(); ctx.moveTo(-11, -14); ctx.lineTo(11, -14); ctx.moveTo(-11, -8); ctx.lineTo(11, -8); ctx.stroke();
+  } else if (kind === 'spring') {
+    ctx.fillStyle = '#5fa8cf'; ctx.beginPath(); ctx.ellipse(0, -4, 15, 6, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.beginPath(); ctx.arc(-4 + pulse * 6, -6, 1.8, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#d7eef8'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(0, -12); ctx.lineTo(0, -20); ctx.moveTo(-4, -16); ctx.lineTo(4, -16); ctx.stroke();
+  } else if (kind === 'pouch') {
+    ctx.fillStyle = '#7a5532'; ctx.beginPath(); ctx.ellipse(0, -9, 9, 10, 0, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#3d2a17'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-5, -18); ctx.lineTo(5, -18); ctx.stroke();
+  } else if (kind === 'snake') {
+    ctx.strokeStyle = '#9c8a4e'; ctx.lineWidth = 4.5; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(-14, -3); ctx.bezierCurveTo(-6, -14, 0, 6, 8, -6); ctx.quadraticCurveTo(12, -14, 6, -16); ctx.stroke();
+    ctx.fillStyle = '#6c5d30'; ctx.beginPath(); ctx.ellipse(6, -16, 4.5, 3.2, -0.4, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#c0392b'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(2, -17); ctx.lineTo(-2, -19); ctx.stroke();
+  } else if (kind === 'boulder') {
+    ctx.fillStyle = '#7d7c76'; ctx.beginPath(); ctx.moveTo(-14, 0); ctx.lineTo(-11, -13); ctx.lineTo(-2, -19); ctx.lineTo(10, -15); ctx.lineTo(14, 0); ctx.fill();
+    ctx.fillStyle = '#9a9992'; ctx.beginPath(); ctx.moveTo(-9, -12); ctx.lineTo(-2, -17); ctx.lineTo(4, -14); ctx.lineTo(-4, -9); ctx.fill();
+  }
+  ctx.restore();
+}
+
 export function startSceneLoop() {
   const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const loop = (t) => {
     const dt = Math.min(0.05, (t - (scene.last || t)) / 1000);
     scene.last = t;
-    try { drawScene(reduce && !state ? 0 : dt); } catch (e) { console.error(e); }
+    try { drawScene(reduce && !state ? 0 : dt); scene.hooks.forEach((h) => h(dt)); } catch (e) { console.error(e); }
     requestAnimationFrame(loop);
   };
   requestAnimationFrame(loop);
