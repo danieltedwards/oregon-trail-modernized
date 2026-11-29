@@ -8,7 +8,7 @@ import { icon } from '../icons.js';
 import { show } from './show.js';
 import { stopTravel, backToTrail } from './travel.js';
 import { award } from '../goals.js';
-import { enterLandscape, exitLandscape, waitingToRotate } from './landscape.js';
+import { enterLandscape, exitLandscape, waitingToRotate, canvasPoint } from './landscape.js';
 
 const HUNT_SECONDS = 30;
 const carryLimit = () => Math.min(500, alive().length * 100); // 100 lbs per traveler
@@ -65,7 +65,7 @@ function huntScreen() {
     }
     if (s.ammo <= 0) setTimeout(end, 600);
   }
-  const pos = (e) => { const r = cv.getBoundingClientRect(); return { x: ((e.clientX - r.left) / r.width) * W, y: ((e.clientY - r.top) / r.height) * H }; };
+  const pos = (e) => { const [x, y] = canvasPoint(cv, e, W, H); return { x, y }; };
   cv.onpointermove = (e) => (aim = pos(e));
   cv.onpointerdown = (e) => { e.preventDefault(); aim = pos(e); shoot(aim.x, aim.y); };
 

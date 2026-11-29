@@ -1,6 +1,7 @@
 // A dialog plus a queue, so a day's events can stack up and be shown one at a time.
 import { $ } from './util.js';
 import { icon } from './icons.js';
+import { art as drawArt, ART_OF } from './art.js';
 
 let pending = [];
 let afterPending = null;
@@ -22,13 +23,15 @@ export function resetModals() {
  * Show a dialog. Each button may have `act`; if `act` opens another dialog the new one stays up,
  * otherwise the dialog closes and the queue continues.
  */
-export function openModal({ title, body = '', tone = '', buttons, icon: ic, wide }) {
+export function openModal({ title, body = '', tone = '', buttons, icon: ic, wide, art }) {
   serial++;
   const card = $('#mcard');
   card.className = 'mcard ' + tone + (wide ? ' wide' : '');
   buttons = buttons && buttons.length ? buttons : [{ label: 'Continue', cls: 'primary' }];
   const big = buttons.some((b) => (b.cls || '').includes('big'));
-  card.innerHTML = `<div class="m-head">${ic ? `<span class="m-icon">${icon(ic, 30)}</span>` : ''}${title ? `<h2 id="mtitle">${title}</h2>` : ''}</div><div class="body">${body}</div><div class="${big ? 'bigchoices' : buttons.length > 2 ? 'choices' : 'actions'}" id="mbtns"></div>`;
+  // story events (dialogs with a tone) get a small picture of what's happening
+  const pic = art === false ? '' : art ? drawArt(art) : tone && ic && ART_OF[ic] ? drawArt(ART_OF[ic]) : '';
+  card.innerHTML = `${pic ? `<div class="m-art">${pic}</div>` : ''}<div class="m-head">${ic ? `<span class="m-icon">${icon(ic, 30)}</span>` : ''}${title ? `<h2 id="mtitle">${title}</h2>` : ''}</div><div class="body">${body}</div><div class="${big ? 'bigchoices' : buttons.length > 2 ? 'choices' : 'actions'}" id="mbtns"></div>`;
   const wrap = $('#mbtns');
   for (const b of buttons) {
     const el = document.createElement('button');

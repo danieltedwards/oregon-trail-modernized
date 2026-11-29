@@ -4,8 +4,10 @@ import { LM } from './data.js';
 import { state, date, region, curLm, nextLm } from './state.js';
 import { hash1, fbm, mix, rgb } from './util.js';
 
-export const scene = { canvas: null, ctx: null, dpr: 1, disp: 0, demo: 0, last: 0, finds: [], pops: [], hooks: [], onHazard: null, onMiss: null, geom: null };
-const PXM = 14; // pixels per mile on the near layer
+export const scene = { canvas: null, ctx: null, dpr: 1, disp: 0, demo: 0, last: 0, zoom: 0.7, vel: 0, target: 0, dayLen: 3, finds: [], pops: [], hooks: [], onHazard: null, onMiss: null, geom: null };
+const PXM = 14; // pixels per mile on the near layer at zoom 1 on a 1000px-wide view
+let pxm = PXM; // the current pixels per mile, set each frame from zoom and width
+export const ZOOMS = [0.55, 0.7, 0.85, 1, 1.25];
 
 export function attachScene(slot) {
   if (!scene.canvas) {
@@ -71,12 +73,18 @@ function drawScene(dt) {
   let moving = false;
   if (!state) { scene.demo += dt * 2.2; scene.disp = scene.demo; moving = true; }
   else {
+    // roll at a steady speed across the whole day instead of jumping and stopping
     const t = state.miles, d = t - scene.disp;
-    if (Math.abs(d) > 60) scene.disp = t;
-    else if (Math.abs(d) > 0.02) { scene.disp += d * Math.min(1, dt * 3.2); moving = true; }
-    else scene.disp = t;
+    if (t !== scene.target) { scene.target = t; scene.vel = Math.max(0, d) / Math.max(0.3, scene.dayLen); }
+    if (Math.abs(d) > 60 || d < 0) scene.disp = t;
+    else if (d > 0.001) {
+      const v = state.traveling ? scene.vel : Math.max(scene.vel, d * 3);
+      scene.disp = Math.min(t, scene.disp + v * dt);
+      moving = true;
+    } else scene.disp = t;
   }
-  const dm = scene.disp, cam = dm * PXM;
+  pxm = PXM * scene.zoom * Math.max(0.45, Math.min(1, W / 1000));
+  const dm = scene.disp, cam = dm * pxm;
   const P = scenePalette(), reg = P.reg;
   const hz = H * 0.62;
   const now = performance.now() / 1000;
@@ -153,7 +161,7 @@ function drawScene(dt) {
       if (!lm) continue;
       const dx = lm.mile - dm;
       if (dx < -25 || dx > 40) continue;
-      drawLandmark(ctx, LM[lm.id], wagonX - 150 - dx * PXM * 0.55, hz + H * 0.06, H, P);
+      drawLandmark(ctx, LM[lm.id], wagonX - 150 * scene.zoom - dx * pxm * 0.55, hz + H * 0.06, H, P);
     }
   }
 
@@ -183,7 +191,7 @@ function drawScene(dt) {
       if (!lm || LM[lm.id].kind !== 'river') continue;
       const dx = lm.mile - dm;
       if (dx < -30 || dx > 30) continue;
-      const rx = wagonX - 145 - dx * PXM;
+      const rx = wagonX - 145 * scene.zoom - dx * pxm;
       const wg = ctx.createLinearGradient(0, gy, 0, H);
       wg.addColorStop(0, '#5c8fb0'); wg.addColorStop(1, '#33698c');
       ctx.fillStyle = wg;
@@ -217,7 +225,7 @@ function drawScene(dt) {
     }
   }
 
-  const k = Math.max(1, Math.min(1.75, H / 200)); // draw the wagon and pickups bigger on a bigger strip
+  const k = Math.max(0.85, Math.min(1.6, H / 220)) * scene.zoom; // wagon and pickup size follows the view's zoom
   ctx.save(); ctx.translate(wagonX, ty + 4); ctx.scale(k, k);
   drawWagon(ctx, 0, 0, cam, moving, cam * 0.09, state ? state.oxen : 4, state ? state.broken : null);
   ctx.restore();
@@ -390,7 +398,7 @@ export function spawnFind(kind) {
   const g = scene.geom;
   if (!g) return;
   const onTrail = kind === 'snake' || kind === 'boulder';
-  const ahead = (g.wagonX + 40 * g.k) / (PXM * (onTrail ? 1 : FIND_F)); // just off the left (west) edge
+  const ahead = (g.wagonX + 40 * g.k) / pxm; // just off the left (west) edge
   scene.finds.push({ kind, mile: scene.disp + ahead + Math.random() * 6, yf: onTrail ? null : 0.12 + Math.random() * 0.8, t: Math.random() * 6, hit: false });
 }
 export function clearFinds() { scene.finds = []; scene.pops = []; }
@@ -405,13 +413,12 @@ export function findAt(clientX, clientY) {
     if (f.hit) continue;
     const fx = findX(f, g, scene.disp), fy = findY(f, g);
     const d = Math.hypot(fx - x, fy - 10 - y);
-    if (d < 30 * g.k + 16 && d < bd) { bd = d; best = { f, x: fx, y: fy }; }
+    if (d < Math.max(34, 30 * g.k + 16) && d < bd) { bd = d; best = { f, x: fx, y: fy }; }
   }
   return best;
 }
 export function popText(x, y, text, good = true) { scene.pops.push({ x, y, text, good, t: 0 }); }
-const FIND_F = 0.5; // pickups beside the trail scroll at half the wagon's speed
-const findX = (f, g, dm) => g.wagonX - (f.mile - dm) * PXM * (f.yf === null ? 1 : FIND_F);
+const findX = (f, g, dm) => g.wagonX - (f.mile - dm) * pxm; // everything on the ground moves together
 const findY = (f, g) => (f.yf === null ? g.ty + 2 : g.gy + 6 + f.yf * (g.H - g.gy - 12));
 
 function drawFinds(ctx, W, H, wagonX, gy, dm, now) {

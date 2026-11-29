@@ -236,8 +236,9 @@ export function mountMap(host, { onLandmark } = {}) {
   const box = host.querySelector('#mapBox'), svg = host.querySelector('#mapSvg');
   M = { box, svg, view: { cx: W / 2, cy: H / 2, z: 1 }, follow: true, onLandmark, lastMiles: -1, sel: null };
   const narrowFit = () => {
+    if (!M) return;
     const cw = box.clientWidth, ch = box.clientHeight;
-    if (!cw || cw >= 640) return;
+    if (!cw || (cw >= 640 && !box.closest('#mapView'))) return;
     const A = cw / ch, zFit = Math.max(W, H * A) / (H * A);
     if (M.view.z < zFit) { M.view.z = zFit; setFollow(true); }
   };
@@ -258,7 +259,7 @@ export function mountMap(host, { onLandmark } = {}) {
       const [a, b] = [...ptrs.values()];
       const d = Math.hypot(a.x - b.x, a.y - b.y);
       if (!drag.d) drag.d = d;
-      M.view.z = clamp(drag.z * (d / drag.d), 1, 6);
+      M.view.z = clamp(drag.z * (d / drag.d), 1, 8);
       moved = true;
     } else {
       const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
@@ -281,16 +282,18 @@ export function mountMap(host, { onLandmark } = {}) {
     else hidePop();
   });
   svg.addEventListener('dblclick', (e) => { e.preventDefault(); zoomBy(1.6); });
+  svg.addEventListener('wheel', (e) => { e.preventDefault(); setFollow(false); zoomBy(e.deltaY < 0 ? 1.2 : 1 / 1.2); }, { passive: false });
   host.querySelector('#mZoomIn').onclick = () => zoomBy(1.5);
   host.querySelector('#mZoomOut').onclick = () => zoomBy(1 / 1.5);
   host.querySelector('#mFit').onclick = () => { setFollow(false); M.view = { cx: W / 2, cy: H / 2, z: 1 }; applyView(); };
   host.querySelector('#mFollow').onclick = () => { setFollow(true); if (M.view.z < 1.6) M.view.z = 2.2; applyView(); };
-  new ResizeObserver(() => { narrowFit(); M.lastMiles = -1; applyView(); mapFrame(); }).observe(box);
+  const ro = new ResizeObserver(() => { if (!M || M.box !== box) { ro.disconnect(); return; } narrowFit(); M.lastMiles = -1; applyView(); mapFrame(); });
+  ro.observe(box);
   updateMap();
   applyView();
 }
 function setFollow(on) { M.follow = on; M.box.querySelector('#mFollow')?.setAttribute('aria-pressed', on); }
-function zoomBy(k) { M.view.z = clamp(M.view.z * k, 1, 6); applyView(); }
+function zoomBy(k) { M.view.z = clamp(M.view.z * k, 1, 8); applyView(); }
 function vbSize() {
   const cw = M.box.clientWidth || 1000, ch = M.box.clientHeight || 440, A = cw / ch;
   const fitW = Math.max(W, H * A);
@@ -392,21 +395,69 @@ function showPop(i) {
   if (M.onLandmark) M.onLandmark(i);
 }
 function hidePop() { if (!M) return; M.sel = null; M.box.querySelector('#mapPop').hidden = true; }
-function placePop() {
-  const s = state, l = route()[M.sel];
-  if (!l) return hidePop();
-  const [x, y] = proj(posOf(l.id, s.branch || 'B'));
-  const [vw, vh] = vbSize();
-  const v = M.view, bw = M.box.clientWidth, bh = M.box.clientHeight;
-  const px = ((x - (v.cx - vw / 2)) / vw) * bw, py = ((y - (v.cy - vh / 2)) / vh) * bh;
-  const pop = M.box.querySelector('#mapPop');
-  const pw = Math.min(280, bw - 24);
-  pop.style.width = pw + 'px';
-  pop.style.left = clamp(px - pw / 2, 12, bw - pw - 12) + 'px';
-  const below = py < bh / 2;
-  pop.style.top = below ? Math.min(py + 22, bh - 20) + 'px' : '';
-  pop.style.bottom = below ? '' : Math.min(bh - py + 22, bh - 20) + 'px';
-}
+function placePop() { /* the info card sits at the bottom of the map; nothing to position */ }
 export const nextStop = () => nextLm();
 export const current = () => curLm();
 export { buildRoute };
+
+// ---------- the standalone full-screen map ----------
+/** Open the map over everything. focus: optional { lat, lon, z } to start zoomed on a spot. */
+export function openMapView(focus) {
+  document.getElementById('mapView')?.remove();
+  const el = document.createElement('div');
+  el.id = 'mapView';
+  el.setAttribute('role', 'dialog');
+  el.setAttribute('aria-label', 'Trail map');
+  el.innerHTML = `<div class="mv-head"><h2>${icon('map', 22)} Trail map</h2>
+    <div class="mv-legend"><span><i class="lg done"></i>Traveled</span><span><i class="lg ahead"></i>Ahead</span><span><i class="lg alt"></i>Other road</span><span>Tap a stop for details</span></div>
+    <button class="btn" id="mvClose">${icon('close', 16)} Close</button></div><div class="mv-body" id="mvHost"></div>`;
+  document.body.appendChild(el);
+  document.body.classList.add('map-open');
+  mountMap(el.querySelector('#mvHost'));
+  if (focus) {
+    const [x, y] = proj([focus.lat, focus.lon]);
+    setFollow(false);
+    M.view = { cx: x, cy: y, z: focus.z || 3 };
+    applyView();
+  }
+  const close = () => { el.remove(); document.body.classList.remove('map-open'); M = null; removeEventListener('keydown', esc1); };
+  const esc1 = (e) => { if (e.key === 'Escape') close(); };
+  addEventListener('keydown', esc1);
+  el.querySelector('#mvClose').onclick = close;
+  return close;
+}
+
+/** A small map comparing two roads, for the fork at South Pass ('fork') and the last leg ('final'). */
+export function routeCompareSVG(kind) {
+  const join = (...legs) => legs.reduce((all, p, i) => all.concat(i ? p.slice(1) : p), []);
+  const roads = kind === 'fork'
+    ? [
+      { p: join(legPoints('southpass', 'green', 'A'), legPoints('green', 'soda', 'A')), col: '#d9822b', name: 'Sublette Cutoff', sub: '255 mi · 50 mi with no water' },
+      { p: join(legPoints('southpass', 'green', 'B'), legPoints('green', 'bridger', 'B'), legPoints('bridger', 'soda', 'B')), col: '#2f86c0', name: 'Fort Bridger road', sub: '340 mi · water, grass, store' },
+    ]
+    : [
+      { p: legPoints('dalles', 'valley', 'B', 'raft'), col: '#2f86c0', name: 'Raft the Columbia', sub: 'about 100 mi by water' },
+      { p: legPoints('dalles', 'valley', 'B', 'barlow'), col: '#d9822b', name: 'Barlow Road', sub: 'about 100 mi over the mountains' },
+    ];
+  const all = roads.flatMap((r) => r.p);
+  const xs = all.map((q) => q[0]), ys = all.map((q) => q[1]);
+  let x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const padX = (x1 - x0) * 0.35 + 20, padY = (y1 - y0) * 0.6 + 24;
+  x0 -= padX; x1 += padX; y0 -= padY; y1 += padY;
+  // keep a wide shape
+  const w = x1 - x0, h = Math.max(y1 - y0, w * 0.5);
+  const cy = (y0 + y1) / 2;
+  y0 = cy - h / 2;
+  const fs = w / 26;
+  const ends = kind === 'fork' ? ['southpass', 'soda'] : ['dalles', 'valley'];
+  const endMarks = ends.map((id) => { const [x, y] = proj(posOf(id, 'B')); return `<circle cx="${x}" cy="${y}" r="${fs * 0.5}" fill="#f6efdd" stroke="#5b4128" stroke-width="${fs * 0.15}"/><text x="${x}" y="${y - fs * 0.9}" text-anchor="middle" font-size="${fs}" class="mm-label">${SHORT[id]}</text>`; }).join('');
+  const lines = roads.map((r, i) => {
+    const mid = r.p[Math.floor(r.p.length / 2)];
+    const dy = i === 0 ? -fs * 1.6 : fs * 2.4;
+    return `<path d="${smoothD(r.p)}" fill="none" stroke="${r.col}" stroke-width="${fs * 0.42}" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="${mid[0]}" y="${mid[1] + dy}" text-anchor="middle" font-size="${fs * 1.05}" class="mm-label" fill="${r.col}">${r.name}</text>
+      <text x="${mid[0]}" y="${mid[1] + dy + fs * 1.15}" text-anchor="middle" font-size="${fs * 0.8}" class="mm-sub">${r.sub}</text>`;
+  }).join('');
+  return `<svg class="mini-map" viewBox="${x0.toFixed(1)} ${y0.toFixed(1)} ${w.toFixed(1)} ${h.toFixed(1)}" role="img" aria-label="Map comparing the two roads">${staticLayers()}${lines}${endMarks}</svg>`;
+}
+export const focusOf = (id) => { const [lat, lon] = posOf(id, 'B'); return { lat, lon }; };

@@ -30,6 +30,7 @@ addEventListener('keydown', (e) => {
 });
 
 scene.hooks.push(mapFrame);
+try { const z = +localStorage.getItem('westbound1848.zoom'); if ([0.55, 0.7, 0.85, 1, 1.25].includes(z)) scene.zoom = z; } catch { /* ignore */ }
 startSceneLoop();
 
 // iOS Safari ignores user-scalable=no, so also cancel its pinch gestures. Double-tap zoom is turned off

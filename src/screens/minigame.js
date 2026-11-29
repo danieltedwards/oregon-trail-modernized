@@ -4,7 +4,7 @@ import { $, esc } from '../util.js';
 import { ui } from '../state.js';
 import { icon } from '../icons.js';
 import { show } from './show.js';
-import { enterLandscape, exitLandscape, waitingToRotate } from './landscape.js';
+import { enterLandscape, exitLandscape, waitingToRotate, canvasPoint } from './landscape.js';
 
 /**
  * spec: { name, eyebrow, title, howto, w, h, hud: [[id, label]], pad: bool, quit: label,
@@ -41,7 +41,7 @@ export function miniGame(spec, onEnd) {
   const ku = (e) => { if (L.includes(e.key)) keys.l = 0; if (R.includes(e.key)) keys.r = 0; };
   addEventListener('keydown', kd);
   addEventListener('keyup', ku);
-  const pos = (e) => { const r = cv.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * W, ((e.clientY - r.top) / r.height) * H]; };
+  const pos = (e) => canvasPoint(cv, e, W, H);
   cv.onpointerdown = (e) => { e.preventDefault(); [pointer.x, pointer.y] = pos(e); pointer.down = true; cv.setPointerCapture?.(e.pointerId); game?.tap?.(pointer.x, pointer.y); };
   cv.onpointermove = (e) => { [pointer.x, pointer.y] = pos(e); };
   cv.onpointerup = cv.onpointercancel = () => { pointer.down = false; game?.tapUp?.(); };

@@ -9,8 +9,8 @@ import {
   useMedicine, collectFind, hazardHit, FINDS, LM_TASKS, doLandmarkTask, completeTaskGame,
 } from '../sim.js';
 import { GOALS, PROGRESS_OF, progress, award, bump, checkArrival } from '../goals.js';
-import { attachScene, scene, spawnFind, findAt, popText } from '../scene.js';
-import { mountMap, updateMap } from '../map.js';
+import { attachScene, scene, spawnFind, findAt, popText, ZOOMS } from '../scene.js';
+import { updateMap, openMapView, routeCompareSVG, focusOf } from '../map.js';
 import { icon, portrait } from '../icons.js';
 import { openModal, queueModal, drain, pendingCount, toast } from '../modal.js';
 import { show } from './show.js';
@@ -47,10 +47,12 @@ export function backToTrail(next) {
 export function travelScreen() {
   show('travel', `<h2 class="sr-only">On the trail</h2>
   <div class="topbar" id="topbar"></div>
-  <div id="mapHost"></div>
   <div class="scene-wrap strip" id="sceneSlot">
     <div class="scene-label"><span class="tag" id="locTag"></span></div>
+    <div class="zoom-ctl"><button class="mbtn" id="zOut" aria-label="Zoom out">${icon('minus', 18)}</button><button class="mbtn" id="zIn" aria-label="Zoom in">${icon('plus', 18)}</button></div>
   </div>
+  <div class="progress-row"><div class="trailbar" id="trailbar" role="img" aria-label="Progress along the trail"></div>
+    <button class="chip btnchip" id="bMap">${icon('map', 16)} Map</button></div>
   <div class="trail-ctl">
     <p class="hint">${icon('info', 14)}<span>Tap berries and crates to collect. Tap snakes and rocks to clear them.</span></p>
     <button class="speed" id="bSpeed" aria-label="Travel speed"></button>
@@ -64,8 +66,11 @@ export function travelScreen() {
   </section>
   <section class="dock" id="dock" aria-label="Things to do"></section>
   <details class="journal panel" id="journalBox"><summary>${icon('journal', 16)} Journal</summary><ol id="journal"></ol></details>`);
-  mountMap($('#mapHost'));
   attachScene($('#sceneSlot'));
+  const zoomBy = (dir) => { const i = ZOOMS.indexOf(scene.zoom); scene.zoom = ZOOMS[clamp((i < 0 ? 2 : i) + dir, 0, ZOOMS.length - 1)]; try { localStorage.setItem('westbound1848.zoom', scene.zoom); } catch { /* ignore */ } };
+  $('#zOut').onclick = () => zoomBy(-1);
+  $('#zIn').onclick = () => zoomBy(1);
+  $('#bMap').onclick = () => openMapView();
   scene.canvas.onpointerdown = (e) => {
     const hit = findAt(e.clientX, e.clientY);
     if (!hit) return;
@@ -105,10 +110,20 @@ export function refreshTravel(light = false) {
   renderDock();
   if (!light) {
     updateMap();
+    renderTrailbar();
     $('#journal').innerHTML = s.log.slice(0, 80).map((e) => `<li class="${e.tone}"><span class="d">${e.d}</span><span>${esc(e.text)}</span></li>`).join('');
   }
   flushGoals();
   if (!s.traveling) saveGame();
+}
+
+function renderTrailbar() {
+  const s = state, r = route(), tot = totalMiles(), pc = (m) => ((m / tot) * 100).toFixed(2) + '%';
+  $('#trailbar').innerHTML = `<div class="line"></div><div class="done" style="width:${pc(s.miles)}"></div>
+  ${r.map((l, i) => `<div class="tick ${i <= s.legIdx ? 'passed' : ''} ${LM[l.id].kind === 'river' ? 'river' : ''} ${LM[l.id].store ? 'fort' : ''}" style="left:${pc(l.mile)}" title="${esc(LM[l.id].name)}"></div>`).join('')}
+  ${s.deaths.map((d) => `<span class="cross" style="left:${pc(d.mile)}" title="${esc(d.name)}">†</span>`).join('')}
+  <div class="wag" style="left:${pc(s.miles)}"></div>
+  <div class="ends"><span>${esc(LM[curLm().id].name)}</span><span>${nextLm() ? `${Math.round(nextLm().mile - s.miles)} mi to ${esc(LM[nextLm().id].name)}` : ''}</span></div>`;
 }
 
 function renderTop(d) {
@@ -226,6 +241,7 @@ export function travelOn() {
   s.tradeOffer = null;
   refreshTravel();
   clearTimeout(travelTimer);
+  scene.dayLen = DAY_MS / s.speed / 1000;
   travelTimer = setTimeout(travelTick, 400);
 }
 function spawnFinds() {
@@ -244,7 +260,7 @@ function travelTick() {
   settle(() => {
     if (r.arrived) return onArrive();
     refreshTravel(true);
-    if (s.traveling) { clearTimeout(travelTimer); travelTimer = setTimeout(travelTick, DAY_MS / s.speed); }
+    if (s.traveling) { clearTimeout(travelTimer); scene.dayLen = DAY_MS / s.speed / 1000; travelTimer = setTimeout(travelTick, DAY_MS / s.speed); }
   });
 }
 function onArrive() {
@@ -280,7 +296,7 @@ function arrivalCard(c, L, extra) {
   if (task) buttons.push({ label: `${icon(task.icon, 22)}<span>${esc(task.label)}</span>`, cls: 'big hot', act: runTask });
   if (L.store) buttons.push({ label: `${icon('store', 22)}<span>Visit the store</span>`, cls: 'big', act: () => storeScreen(false) });
   buttons.push({ label: `${icon('map', 22)}<span>Look around</span>`, cls: 'big' });
-  openModal({ title: esc(L.name), tone: 'lm', icon: { fort: 'fort', rock: 'rock', town: 'town', pass: 'pass', spring: 'spring', mountain: 'mountain', falls: 'fish', meadow: 'herbs' }[L.kind] || 'map',
+  openModal({ title: esc(L.name), tone: 'lm', art: L.kind === 'mountain' ? 'hill' : false, icon: { fort: 'fort', rock: 'rock', town: 'town', pass: 'pass', spring: 'spring', mountain: 'mountain', falls: 'fish', meadow: 'herbs' }[L.kind] || 'map',
     body: `<p>${L.desc}</p>${extra}${things ? `<div class="chips">${things}</div>` : ''}`, buttons });
 }
 
@@ -349,26 +365,28 @@ function runTask() {
   }
   const text = doLandmarkTask(id);
   if (text === null) { toast(`${icon('money', 20)}<span>You can't afford that.</span>`, 'bad'); return; }
-  queueModal({ title: esc(t.label), icon: t.icon, tone: 'good', body: `<p>${esc(text)}</p>` });
+  queueModal({ title: esc(t.label), icon: t.icon, tone: 'good', art: false, body: `<p>${esc(text)}</p>` });
   refreshTravel();
   settle();
 }
 
 // ---------- choices on the road ----------
 function branchModal() {
-  openModal({ title: 'A fork in the trail', tone: 'lm', icon: 'compass', body: '<p>West of South Pass the road splits. Both lines are on your map.</p>', buttons: [
+  openModal({ title: 'A fork in the trail', tone: 'lm', icon: 'compass', art: false, body: `<p>West of South Pass the road splits. Which way?</p>${routeCompareSVG('fork')}<button class="linkbtn" id="mmOpen">${icon('map', 16)} Open the full map</button>`, buttons: [
     { label: `${icon('sun', 22)}<span>Sublette Cutoff <small>85 miles shorter. 50 miles with no water.</small></span>`, cls: 'big', act: () => { state.branch = 'A'; log('Chose the Sublette Cutoff.', 'lm'); updateMap(); travelOn(); } },
     { label: `${icon('fort', 22)}<span>Fort Bridger road <small>Longer, with water, grass and a store.</small></span>`, cls: 'big', act: () => { state.branch = 'B'; log('Chose the road by Fort Bridger.', 'lm'); updateMap(); travelOn(); } },
     { label: 'Decide later' },
   ] });
+  $('#mmOpen').onclick = () => openMapView({ ...focusOf('green'), z: 3.2 });
 }
 function finalModal() {
   const s = state, cost = Math.min(5, s.money);
-  openModal({ title: 'The last hundred miles', tone: 'lm', icon: 'compass', body: '<p>The wagon road ends at the Columbia River.</p>', buttons: [
+  openModal({ title: 'The last hundred miles', tone: 'lm', icon: 'compass', art: false, body: `<p>The wagon road ends at the Columbia River.</p>${routeCompareSVG('final')}<button class="linkbtn" id="mmOpen">${icon('map', 16)} Open the full map</button>`, buttons: [
     { label: `${icon('raft', 22)}<span>Raft down the Columbia <small>Free and fast. You steer through the rapids.</small></span>`, cls: 'big', act: () => { s.final = 'raft'; log('Built a raft to float the Columbia.', 'lm'); raftIntro(); } },
     { label: `${icon('mountain', 22)}<span>Barlow Road <small>$5 toll. 100 miles of steep mountain road.</small></span>`, cls: 'big', act: () => { s.final = 'barlow'; s.money -= cost; log(`Paid ${money(cost)} toll for the Barlow Road.`, 'lm'); updateMap(); travelOn(); } },
     { label: 'Decide later' },
   ] });
+  $('#mmOpen').onclick = () => openMapView({ ...focusOf('dalles'), z: 5 });
 }
 
 // ---------- rivers ----------
@@ -389,7 +407,7 @@ function riverModal() {
   if (r.guide) btns.push({ label: `${icon('party', 22)}<span>Hire a guide · 3 clothing <small>A Shoshone guide leads you across.</small></span>`, cls: 'big', disabled: s.clothing < 3, act: scene('guide') });
   btns.push({ label: `${icon('rest', 22)}<span>Wait a day <small>The river may drop.</small></span>`, cls: 'big', act: () => { waitAtRiver(); refreshTravel(); settle(riverModal); } });
   btns.push({ label: 'Not yet' });
-  openModal({ title: esc(L.name), tone: 'lm', icon: 'river', body: `
+  openModal({ title: esc(L.name), tone: 'lm', icon: 'river', art: false, body: `
     <div class="gauge"><div class="gauge-bar"><i style="height:${pct}%"></i><span class="bed" title="Wagon bed, 3 ft"></span></div>
     <div><p class="big-num">${r.depth} ft <small>deep</small></p><p class="big-num">${r.width} ft <small>wide</small></p><p class="${verdict[0]}-line">${verdict[1]}</p></div></div>`, buttons: btns });
 }
