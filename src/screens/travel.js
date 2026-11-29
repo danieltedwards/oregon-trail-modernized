@@ -6,7 +6,7 @@ import {
 } from '../state.js';
 import {
   advanceDay, arrivalChoice, weatherLabel, genRiver, crossRiver, crossingResult, waitAtRiver, finishRepair, genOffer, acceptOffer,
-  useMedicine, collectFind, hazardHit, FINDS, LM_TASKS, doLandmarkTask, completeTaskGame,
+  useMedicine, collectFind, hazardHit, FINDS, LM_TASKS, doLandmarkTask, completeTaskGame, hearStory, askScout, scoutAsked, healerTreat, healerUsed,
 } from '../sim.js';
 import { GOALS, PROGRESS_OF, progress, award, bump, checkArrival } from '../goals.js';
 import { attachScene, scene, spawnFind, findAt, popText, ZOOMS } from '../scene.js';
@@ -202,7 +202,7 @@ function renderDock() {
   const tiles = [];
   if (task) tiles.push(['task', task.icon, task.label, 'hot', runTask]);
   if (at && L.store) tiles.push(['store', 'store', 'Store', '', () => storeScreen(false)]);
-  if (at && L.tips.length) tiles.push(['talk', 'talk', 'Talk', '', talk]);
+  if (at && L.tips.length) tiles.push(['talk', 'talk', 'Talk', alive().some((p) => p.sick) && !healerUsed() ? 'hot' : '', talk]);
   tiles.push(['camp', 'camp', 'Make camp', '', () => campScreen()]);
   tiles.push(['hunt', 'hunt', 'Hunt', '', huntIntro]);
   tiles.push(['fish', 'fish', 'Fish', fishable ? '' : 'off', fishable ? () => confirmDay('Go fishing?', 'fish', 'Fishing takes the day.', () => fishGame(fishDone)) : null]);
@@ -322,11 +322,60 @@ function personSheet(i) {
 function confirmDay(title, ic, body, go) {
   openModal({ title, icon: ic, body: `<p>${body}</p>`, buttons: [{ label: `${icon(ic, 22)}<span>Let's go</span>`, cls: 'big hot', act: go }, { label: 'Not now' }] });
 }
+// ---------- talking to people ----------
+/** "People here": locals with stories, a scout with news, a healer when someone is sick, a trader at forts and towns. */
 function talk() {
-  const s = state, L = LM[curLm().id];
-  const tip = L.tips[s.tipIdx++ % L.tips.length];
-  const [who, ...rest] = tip.split(': ');
-  openModal({ title: esc(who), icon: 'talk', body: `<p class="quote">${esc(rest.join(': ') || who)}</p>`, buttons: [{ label: 'Ask someone else', act: talk }, { label: 'Thanks', cls: 'primary' }] });
+  const s = state, c = curLm(), L = LM[c.id];
+  const sick = alive().filter((p) => p.sick);
+  const pic = (n) => portrait(Math.abs([...n].reduce((h, ch) => h * 31 + ch.charCodeAt(0), 7)) % 5, 40);
+  const people = [];
+  L.tips.forEach((tip, i) => {
+    const [who] = tip.split(': ');
+    const heard = !!s.tasksDone[`story:${c.id}:${i}`];
+    people.push({ label: `${pic(who)}<span>${esc(cap(who))}<small>${heard ? `${icon('check', 12)} Heard` : 'Has a story to tell'}</small></span>`, act: () => story(i) });
+  });
+  people.push({ label: `${pic('scout' + c.id)}<span>A scout back from the trail<small>${scoutAsked() ? `${icon('check', 12)} Already asked` : 'News of the road ahead'}</small></span>`, act: scoutTalk });
+  if (sick.length) {
+    const who = L.kind === 'fort' ? 'The post surgeon' : 'An herb doctor';
+    people.push({ label: `${pic(who)}<span>${who}<small>${healerUsed() ? `${icon('check', 12)} Already helped you` : `Can treat one sick traveler · $3`}</small></span>`, act: healer, disabled: healerUsed() });
+  }
+  if (L.store || L.kind === 'town') people.push({ label: `${pic('trader' + c.id)}<span>A trader<small>Wants to make a deal</small></span>`, act: tradeModal });
+  openModal({ title: `People at ${esc(L.name)}`, icon: 'talk', wide: true,
+    body: `<p class="muted">Tap someone to talk. Every new story counts toward the Storyteller goal (${progress('stories')}).</p>`,
+    buttons: people.map((p) => ({ label: p.label, cls: 'big person-btn', act: p.act, disabled: p.disabled })).concat([{ label: 'Done' }]) });
+}
+const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+function story(i) {
+  const c = curLm(), L = LM[c.id];
+  const [who, ...rest] = L.tips[i].split(': ');
+  const isNew = hearStory(c.id, i);
+  if (isNew) toast(`${icon('talk', 20)}<span><b>New story</b><small>${progress('stories')} toward Storyteller</small></span>`, 'gold');
+  openModal({ title: esc(cap(who)), icon: 'talk', body: `<p class="quote">${esc(rest.join(': ') || who)}</p>`,
+    buttons: [{ label: 'Talk to someone else', act: talk }, { label: 'Thanks', cls: 'primary' }] });
+  refreshTravel(true);
+}
+function scoutTalk() {
+  if (scoutAsked()) {
+    openModal({ title: 'The scout', icon: 'scout', body: '<p class="quote">"I told you all I know. Watch the road."</p>', buttons: [{ label: 'Talk to someone else', act: talk }, { label: 'Thanks', cls: 'primary' }] });
+    return;
+  }
+  const lines = askScout();
+  openModal({ title: 'News of the road ahead', icon: 'scout', tone: 'good', art: false,
+    body: `<ul class="results">${lines.map((l) => `<li>${icon(l.icon, 20)}<span>${esc(l.text)}</span></li>`).join('')}</ul><p class="muted">Fewer surprises on the road for the next few days.</p>`,
+    buttons: [{ label: 'Talk to someone else', act: talk }, { label: 'Thanks', cls: 'primary' }] });
+  refreshTravel(true);
+}
+function healer() {
+  const s = state;
+  const sick = alive().filter((p) => p.sick);
+  const pay = s.money >= 3 ? '$3' : s.clothing >= 1 ? '1 set of clothing' : null;
+  openModal({ title: 'Who needs help?', icon: 'medicine',
+    body: `<p class="muted">${pay ? `The healer will treat one person for ${pay}.` : 'You have no money or clothing to pay with.'}</p>`,
+    buttons: sick.map((p) => ({ label: `${portrait(s.party.indexOf(p), 40)}<span>${esc(p.name)}<small>${esc(p.sick.name.replace(/^a /, ''))} · ${Math.round(p.health)}% health</small></span>`, cls: 'big person-btn', disabled: !pay, act: () => {
+      const r = healerTreat(p);
+      if (r) toast(`${icon('medicine', 20)}<span>${esc(r)}</span>`, 'good');
+      refreshTravel(true);
+    } })).concat([{ label: 'Back', act: talk }]) });
 }
 function suppliesModal() {
   const s = state;

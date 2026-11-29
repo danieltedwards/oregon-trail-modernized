@@ -459,3 +459,24 @@ body.map-open { overflow: hidden; }
 /* event pictures */
 .m-art { margin: -4px -4px 0; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); }
 .m-art svg { display: block; width: 100%; height: auto; }
+
+/* people to talk to */
+.btn.person-btn .portrait { border-radius: 50%; flex: none; }
+.btn.person-btn small .ico { color: var(--good); vertical-align: -1px; }
+
+/* landscape phones: keep the trail view and camp picture short enough to see what's below, and let
+   the camp picture scroll the page */
+.camp-scene, .cs-wrap { touch-action: pan-y; }
+@media (orientation: landscape) and (max-height: 560px) {
+  .strip canvas.scene { aspect-ratio: auto; height: 64vh; height: 64dvh; }
+  .camp-scene { display: flex; justify-content: center; }
+  .camp-scene canvas { width: auto; max-width: 100%; max-height: 34vh; max-height: 34dvh; }
+  .cs-wrap { display: flex; justify-content: center; }
+  .cs-wrap canvas { width: auto; max-width: 100%; max-height: 70vh; max-height: 70dvh; }
+  .duty-row { grid-template-columns: 120px 1fr; padding: 6px 8px; }
+  .duty-opts { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+}
+
+.who .portrait { flex: none; }
+.who span { min-width: 0; }
+.who b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }

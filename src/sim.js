@@ -1,6 +1,6 @@
 // The trail simulation: weather, the daily tick, sickness and death, events, rivers, trading and scoring.
 // Nothing here touches the DOM; results reach the player through the dialog queue and the journal.
-import { LM, DISEASES, INJURIES, TRADERS, RATION_LBS } from './data.js';
+import { LM, DISEASES, INJURIES, TRADERS, RATION_LBS, REGION_OF } from './data.js';
 import { award, bump, goalPoints } from './goals.js';
 import { icon } from './icons.js';
 import { state, date, region, alive, avgHealth, atLm, curLm, nextLm, route, log, haveAmt, addAmt, fmtAmt } from './state.js';
@@ -631,11 +631,11 @@ export function hazardHit(kind) {
 export const DUTIES = [
   { id: 'rest', icon: 'rest', label: 'Rest', note: 'Heals the most. The only job for the sick.' },
   { id: 'forage', icon: 'forage', label: 'Forage', note: 'Gather roots, greens and berries for food.' },
-  { id: 'oxen', icon: 'oxen', label: 'Tend oxen', note: 'Graze and water the team.' },
-  { id: 'repair', icon: 'repair', label: 'Fix wagon', note: 'Mend a broken part, or whittle a spare.' },
-  { id: 'herbs', icon: 'herbs', label: 'Find herbs', note: 'Chance of medicine.' },
-  { id: 'scout', icon: 'scout', label: 'Scout ahead', note: 'Fewer surprises for 3 days.' },
-  { id: 'cook', icon: 'camp', label: 'Cook a hot meal', note: 'Everyone heals a little. Uses extra food.' },
+  { id: 'oxen', icon: 'oxen', label: 'Oxen', note: 'Graze and water the team.' },
+  { id: 'repair', icon: 'repair', label: 'Repair', note: 'Mend a broken part, or whittle a spare.' },
+  { id: 'herbs', icon: 'herbs', label: 'Herbs', note: 'Chance of medicine.' },
+  { id: 'scout', icon: 'scout', label: 'Scout', note: 'Fewer surprises for 3 days.' },
+  { id: 'cook', icon: 'camp', label: 'Cook', note: 'Everyone heals a little. Uses extra food.' },
 ];
 /** Spend a night in camp. assign: array of duty ids, one per party member (dead members ignored). Returns result lines. */
 export function campNight(assign) {
@@ -751,4 +751,56 @@ export function arrivalChoice(id) {
   ]);
   if (id === 'ashhollow') hill('Windlass Hill', 'The trail drops down a slope so steep the oxen can barely stand. Ash Hollow is at the bottom.');
   if (id === 'bluemts') hill('A steep descent', 'The road off the ridge plunges down through the timber. Other trains have left tree stumps scarred by ropes.');
+}
+
+// ---------- talking to people at a stop ----------
+/** Hear a local's story. Returns true the first time (it counts toward the Storyteller goal). */
+export function hearStory(lmId, i) {
+  const key = `story:${lmId}:${i}`;
+  if (state.tasksDone[key]) return false;
+  state.tasksDone[key] = true;
+  bump('stories');
+  return true;
+}
+export const scoutAsked = () => !!state.tasksDone[`scout:${state.legIdx}`];
+const foodNeedFor = (days) => Math.round(RATION_LBS[state.rations] * alive().length * days);
+/** Ask a scout about the road ahead. Returns report lines { icon, text }; fewer surprises for a few days. */
+export function askScout() {
+  const s = state, r = route();
+  s.tasksDone[`scout:${s.legIdx}`] = true;
+  s.scouted = Math.max(s.scouted, 3);
+  const out = [];
+  const n = nextLm();
+  const mo = date().getMonth();
+  if (n) out.push({ icon: 'map', text: `${Math.round(n.mile - s.miles)} miles to ${LM[n.id].name}, about ${plural(Math.max(1, Math.round((n.mile - s.miles) / 15)), 'day')} at a steady pace.` });
+  const river = r.slice(s.legIdx + 1).find((l) => LM[l.id].kind === 'river');
+  if (river) {
+    const R = LM[river.id].river;
+    const k = mo === 4 || mo === 5 ? 1.3 : mo === 3 || mo === 6 ? 1.1 : mo >= 8 ? 0.75 : 1;
+    const lo = Math.round(R.depth[0] * k * 10) / 10, hi = Math.round(R.depth[1] * k * 10) / 10;
+    const advice = hi > 3.5 ? (R.ferry ? `Take the ferry ($${R.ferry}).` : R.guide ? 'Hire a guide.' : 'Caulk and float it, or wait for it to drop.') : 'It can be forded.';
+    out.push({ icon: 'river', text: `${LM[river.id].name} runs ${lo} to ${hi} ft deep this time of year, ${river.mile - s.miles} miles on. ${advice}` });
+  }
+  const aheadReg = n ? REGION_OF[n.id] : region();
+  out.push({ icon: 'oxen', text: aheadReg === 'desert' || mo >= 8 ? 'Grass is thin ahead. Rest the oxen when you can.' : 'Good grass ahead for the oxen.' });
+  const mountains = r.slice(s.legIdx + 1, s.legIdx + 4).some((l) => ['rockies', 'forest', 'cascades'].includes(REGION_OF[l.id]));
+  if (mountains && mo >= 8) out.push({ icon: 'snow', text: 'Mountains ahead, and it is getting late. Snow could come any week. Keep warm clothes handy.' });
+  if (s.food < foodNeedFor(14)) out.push({ icon: 'food', text: 'You look short of food for the next two weeks. Hunt or fish before you go on.' });
+  log('Got news of the road ahead from a scout.');
+  return out;
+}
+export const healerUsed = () => !!state.tasksDone[`healer:${state.legIdx}`];
+/** A healer treats one sick traveler for $3, or a set of clothing if you have no money. Returns a result line or null. */
+export function healerTreat(p) {
+  const s = state;
+  if (!p.alive || !p.sick || healerUsed()) return null;
+  if (s.money >= 3) s.money -= 3;
+  else if (s.clothing >= 1) s.clothing--;
+  else return null;
+  s.tasksDone[`healer:${s.legIdx}`] = true;
+  p.sick.days = 1;
+  p.sick.sev = Math.round(p.sick.sev * 0.4);
+  p.health = clamp(p.health + 15, 0, 100);
+  log(`A healer treated ${p.name}.`, 'good');
+  return `${p.name} is resting easier. The worst has passed.`;
 }

@@ -3,6 +3,7 @@ import { buildRoute, PROFS, LM } from '../src/data.js';
 import { state, setState, newState, foodPerDay, alive, curLm, nextLm, route } from '../src/state.js';
 import { advanceDay, computeScore, causeText, crossRiver, genRiver, killPerson, acceptOffer, useMedicine, crossingResult, collectFind, campNight, doLandmarkTask } from '../src/sim.js';
 import { award, checkArrival } from '../src/goals.js';
+import { hearStory, askScout, scoutAsked, healerTreat } from '../src/sim.js';
 import { resetModals, pendingCount } from '../src/modal.js';
 import { playGame } from './bot.js';
 
@@ -217,6 +218,35 @@ describe('interactive mechanics', () => {
     t.day = 100; // July 10
     checkArrival('indrock');
     expect(t.goals.fourth).toBeUndefined();
+  });
+});
+
+describe('talking to people', () => {
+  it('stories count once each toward Storyteller', () => {
+    const s = fresh();
+    expect(hearStory('kearny', 0)).toBe(true);
+    expect(hearStory('kearny', 0)).toBe(false);
+    expect(s.stats.stories).toBe(1);
+  });
+
+  it('a scout reports the road ahead once per stop and smooths the next days', () => {
+    const s = fresh();
+    s.scouted = 0;
+    const lines = askScout();
+    expect(lines.some((l) => /Kansas River/.test(l.text))).toBe(true);
+    expect(s.scouted).toBe(3);
+    expect(scoutAsked()).toBe(true);
+  });
+
+  it('a healer treats one sick traveler per stop, for $3', () => {
+    const s = fresh();
+    s.money = 10;
+    s.party[0].sick = { name: 'cholera', sev: 20, days: 4 };
+    s.party[1].sick = { name: 'measles', sev: 6, days: 6 };
+    expect(healerTreat(s.party[0])).toMatch(/resting easier/);
+    expect(s.money).toBe(7);
+    expect(s.party[0].sick.days).toBe(1);
+    expect(healerTreat(s.party[1])).toBeNull();
   });
 });
 

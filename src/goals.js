@@ -16,6 +16,7 @@ export const GOALS = [
   { id: 'finds', icon: 'crate', title: 'Sharp eyes', desc: 'Pick up 20 trail finds.', pts: 150 },
   { id: 'snakes', icon: 'snake', title: 'Snake chaser', desc: 'Chase 5 rattlesnakes off the trail.', pts: 100 },
   { id: 'healer', icon: 'medicine', title: 'Trail doctor', desc: 'Treat 3 illnesses with medicine.', pts: 150 },
+  { id: 'storyteller', icon: 'talk', title: 'Storyteller', desc: 'Hear 12 stories from people along the trail.', pts: 100 },
   { id: 'trader', icon: 'trade', title: 'Horse trader', desc: 'Make 3 trades.', pts: 100 },
   { id: 'rivers', icon: 'river', title: 'River master', desc: 'Cross every river without a mishap.', pts: 200 },
   { id: 'early', icon: 'sun', title: 'Ahead of the snow', desc: 'Reach Oregon before September 15.', pts: 250 },
@@ -32,15 +33,15 @@ export function award(id) {
 }
 
 /** Bump a counter and award its goal when the target is reached. */
-const TARGETS = { finds: 20, snakes: 5, fish: 6, cures: 3, trades: 3 };
-const GOAL_OF = { finds: 'finds', snakes: 'snakes', fish: 'fish', cures: 'healer', trades: 'trader' };
+const TARGETS = { finds: 20, snakes: 5, fish: 6, cures: 3, trades: 3, stories: 12 };
+const GOAL_OF = { finds: 'finds', snakes: 'snakes', fish: 'fish', cures: 'healer', trades: 'trader', stories: 'storyteller' };
 export function bump(stat, n = 1) {
   const s = state;
   s.stats[stat] = (s.stats[stat] || 0) + n;
   if (TARGETS[stat] && s.stats[stat] >= TARGETS[stat]) award(GOAL_OF[stat]);
 }
 export const progress = (stat) => `${Math.min(state.stats[stat] || 0, TARGETS[stat])}/${TARGETS[stat]}`;
-export const PROGRESS_OF = { finds: 'finds', snakes: 'snakes', fish: 'fish', healer: 'cures', trader: 'trades' };
+export const PROGRESS_OF = { finds: 'finds', snakes: 'snakes', fish: 'fish', healer: 'cures', trader: 'trades', storyteller: 'stories' };
 
 /** Goals that depend on where you arrive. Call after reaching a landmark. */
 export function checkArrival(id) {
