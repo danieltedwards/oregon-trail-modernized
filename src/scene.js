@@ -217,8 +217,11 @@ function drawScene(dt) {
     }
   }
 
-  drawWagon(ctx, wagonX, ty + 4, cam, moving, cam * 0.09, state ? state.oxen : 4, state ? state.broken : null);
-  scene.geom = { W, H, wagonX, gy, ty };
+  const k = Math.max(1, Math.min(1.75, H / 200)); // draw the wagon and pickups bigger on a bigger strip
+  ctx.save(); ctx.translate(wagonX, ty + 4); ctx.scale(k, k);
+  drawWagon(ctx, 0, 0, cam, moving, cam * 0.09, state ? state.oxen : 4, state ? state.broken : null);
+  ctx.restore();
+  scene.geom = { W, H, wagonX, gy, ty, k };
   if (state) drawFinds(ctx, W, H, wagonX, gy, dm, now);
 
   // weather
@@ -371,8 +374,8 @@ function drawLandmark(ctx, L, x, y, H, P) {
 export function spawnFind(kind) {
   const g = scene.geom;
   if (!g) return;
-  const ahead = (g.wagonX + 30) / PXM; // just off the left (west) edge
   const onTrail = kind === 'snake' || kind === 'boulder';
+  const ahead = (g.wagonX + 40 * g.k) / (PXM * (onTrail ? 1 : FIND_F)); // just off the left (west) edge
   scene.finds.push({ kind, mile: scene.disp + ahead + Math.random() * 6, yf: onTrail ? null : 0.12 + Math.random() * 0.8, t: Math.random() * 6, hit: false });
 }
 export function clearFinds() { scene.finds = []; scene.pops = []; }
@@ -385,27 +388,31 @@ export function findAt(clientX, clientY) {
   let best = null, bd = 1e9;
   for (const f of scene.finds) {
     if (f.hit) continue;
-    const fx = g.wagonX - (f.mile - scene.disp) * PXM, fy = findY(f, g);
+    const fx = findX(f, g, scene.disp), fy = findY(f, g);
     const d = Math.hypot(fx - x, fy - 10 - y);
-    if (d < 34 && d < bd) { bd = d; best = { f, x: fx, y: fy }; }
+    if (d < 30 * g.k + 16 && d < bd) { bd = d; best = { f, x: fx, y: fy }; }
   }
   return best;
 }
 export function popText(x, y, text, good = true) { scene.pops.push({ x, y, text, good, t: 0 }); }
+const FIND_F = 0.5; // pickups beside the trail scroll at half the wagon's speed
+const findX = (f, g, dm) => g.wagonX - (f.mile - dm) * PXM * (f.yf === null ? 1 : FIND_F);
 const findY = (f, g) => (f.yf === null ? g.ty + 2 : g.gy + 6 + f.yf * (g.H - g.gy - 12));
 
 function drawFinds(ctx, W, H, wagonX, gy, dm, now) {
   const g = scene.geom;
   for (let i = scene.finds.length - 1; i >= 0; i--) {
     const f = scene.finds[i];
-    const x = wagonX - (f.mile - dm) * PXM, y = findY(f, g);
-    if (!f.hit && f.yf === null && x > wagonX - 128) { f.hit = true; scene.onHazard?.(f.kind); }
+    const x = findX(f, g, dm), y = findY(f, g);
+    if (!f.hit && f.yf === null && x > wagonX - 128 * g.k) { f.hit = true; scene.onHazard?.(f.kind); }
     if (x > W + 40 || f.hit) {
       if (!f.hit && f.yf !== null) scene.onMiss?.(f.kind);
       scene.finds.splice(i, 1);
       continue;
     }
-    drawFind(ctx, f.kind, x, y, now + f.t);
+    ctx.save(); ctx.translate(x, y); ctx.scale(g.k, g.k);
+    drawFind(ctx, f.kind, 0, 0, now + f.t);
+    ctx.restore();
   }
   for (let i = scene.pops.length - 1; i >= 0; i--) {
     const p = scene.pops[i];
@@ -416,6 +423,7 @@ function drawFinds(ctx, W, H, wagonX, gy, dm, now) {
     ctx.textAlign = 'center';
     ctx.lineWidth = 4;
     ctx.strokeStyle = 'rgba(20,28,32,.85)';
+    ctx.font = `700 ${Math.round(15 * g.k)}px "Libre Franklin", sans-serif`;
     ctx.strokeText(p.text, p.x, p.y - p.t * 40);
     ctx.fillStyle = p.good ? '#f6d48a' : '#ffb4a2';
     ctx.fillText(p.text, p.x, p.y - p.t * 40);

@@ -49,12 +49,12 @@ export function travelScreen() {
   <div id="mapHost"></div>
   <div class="scene-wrap strip" id="sceneSlot">
     <div class="scene-label"><span class="tag" id="locTag"></span></div>
-    <div class="strip-ctl">
-      <button class="speed" id="bSpeed" aria-label="Travel speed"></button>
-      <button class="go" id="bGo"></button>
-    </div>
   </div>
-  <p class="hint">${icon('info', 14)}<span>Click berries, herbs and crates as you pass. Click snakes and rocks before the wagon reaches them.</span></p>
+  <div class="trail-ctl">
+    <p class="hint">${icon('info', 14)}<span>Tap berries and crates to collect. Tap snakes and rocks to clear them.</span></p>
+    <button class="speed" id="bSpeed" aria-label="Travel speed"></button>
+    <button class="go" id="bGo"></button>
+  </div>
   <section class="party-row" id="party" aria-label="Your party"></section>
   <section class="supplies" id="supplies" aria-label="Supplies"></section>
   <section class="levers">
@@ -78,7 +78,7 @@ export function travelScreen() {
     const before = pendingCount();
     hazardHit(kind);
     const g = scene.geom;
-    if (g) popText(g.wagonX - 120, g.ty - 30, kind === 'snake' ? 'Snake!' : 'Bump!', false);
+    if (g) popText(g.wagonX - 120 * g.k, g.ty - 40 * g.k, kind === 'snake' ? 'Snake!' : 'Bump!', false);
     if (pendingCount() > before) { stopTravel(); refreshTravel(); settle(); }
   };
   $('#bGo').onclick = () => primary().fn();

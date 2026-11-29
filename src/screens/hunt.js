@@ -149,6 +149,12 @@ function huntScreen() {
     ctx.moveTo(aim.x - 22, aim.y); ctx.lineTo(aim.x - 6, aim.y); ctx.moveTo(aim.x + 6, aim.y); ctx.lineTo(aim.x + 22, aim.y);
     ctx.moveTo(aim.x, aim.y - 22); ctx.lineTo(aim.x, aim.y - 6); ctx.moveTo(aim.x, aim.y + 6); ctx.lineTo(aim.x, aim.y + 22);
     ctx.stroke();
+    ctx.save(); ctx.fillStyle = 'rgba(16,24,28,.78)'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(14, 14, 230, 142, 12) : ctx.rect(14, 14, 230, 142); ctx.fill();
+    [['Meat', `${meat} lbs`], ['Rounds', s.ammo], ['Time', `${Math.ceil(time)}s`]].forEach(([k, v], i) => {
+      ctx.font = '600 15px "Libre Franklin", sans-serif'; ctx.fillStyle = '#c9d3cf'; ctx.textAlign = 'left'; ctx.fillText(k, 30, 50 + i * 40);
+      ctx.font = '700 28px "IBM Plex Mono", monospace'; ctx.fillStyle = '#f6d48a'; ctx.textAlign = 'right'; ctx.fillText(String(v), 230, 54 + i * 40);
+    });
+    ctx.textAlign = 'left'; ctx.restore();
     $('#hR').textContent = s.ammo;
     $('#hM').textContent = meat;
     $('#hT').textContent = Math.ceil(time) + 's';

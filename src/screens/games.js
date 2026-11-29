@@ -1,7 +1,7 @@
 // The new minigames: river crossing, wagon repair, foraging, fishing, and connect-the-dots sketching.
 import { rnd, rint, chance, clamp, hash1, pick } from '../util.js';
 import { state, region, date } from '../state.js';
-import { miniGame, label } from './minigame.js';
+import { miniGame, label, scoreboard } from './minigame.js';
 
 // ---------- river crossing ----------
 /** Steer the wagon across. depth (ft) and width (ft) set the current and the distance. */
@@ -189,7 +189,8 @@ export function forageGame(onEnd) {
             if (b.kind === 'white') { ctx.fillStyle = '#222'; for (const [dx, dy] of [[0, 0], [-7, 5], [7, 5], [0, 10]]) { ctx.beginPath(); ctx.arc(b.x + dx, b.y + dy - 4, 1.6, 0, 7); ctx.fill(); } }
             ctx.globalAlpha = 1;
           }
-          for (const f of fx) { ctx.globalAlpha = 1 - f.t / 0.8; label(ctx, f.text, f.x, f.y - 20 - f.t * 40, 18, f.good ? '#f6d48a' : '#ffb4a2'); ctx.globalAlpha = 1; }
+          for (const f of fx) { ctx.globalAlpha = 1 - f.t / 0.8; label(ctx, f.text, f.x, f.y - 20 - f.t * 40, 22, f.good ? '#f6d48a' : '#ffb4a2'); ctx.globalAlpha = 1; }
+          scoreboard(ctx, [['Food', `${Math.round(food)} lbs`], ['Bad berries', bad], ['Time', `${Math.ceil(time)}s`]], fx.length && fx[fx.length - 1].t < 0.3 ? 1 - fx[fx.length - 1].t * 3 : 0);
         },
       };
     },
@@ -205,13 +206,16 @@ export function fishGame(onEnd) {
     hud: [['fish', 'Fish'], ['lbs', 'Food'], ['time', 'Time']], w: 960, h: 480,
     start(api) {
       const { W, H } = api;
-      let time = 25, phase = 'wait', wait = rnd(1.2, 3.5), bite = 0, fish = 0, lbs = 0, msg = null, msgT = 0, bob = 0;
+      let time = 25, phase = 'wait', wait = rnd(1.2, 3.5), bite = 0, fish = 0, lbs = 0, msg = null, msgT = 0, bob = 0, flash = 0, pops = [], leap = null;
       return {
         update(dt) {
           time -= dt;
           if (time <= 0) { api.end({ fish, lbs }); return; }
           bob += dt;
           if (msgT > 0) msgT -= dt;
+          flash = Math.max(0, flash - dt * 1.5);
+          pops = pops.filter((p) => (p.t += dt) < 1.3);
+          if (leap && (leap.t += dt) > 0.9) leap = null;
           if (phase === 'wait') { wait -= dt; if (wait <= 0) { phase = 'bite'; bite = rnd(0.5, 0.8); } }
           else if (phase === 'bite') { bite -= dt; if (bite <= 0) { phase = 'wait'; wait = rnd(1.2, 3.2); msg = 'It got away'; msgT = 1; } }
           api.hud('fish', fish); api.hud('lbs', lbs + ' lbs'); api.hud('time', Math.ceil(time) + 's');
@@ -219,6 +223,7 @@ export function fishGame(onEnd) {
         tap() {
           if (phase === 'bite') {
             const n = rint(2, 7); fish++; lbs += n; msg = `Caught a ${n} lb ${pick(['trout', 'catfish', 'whitefish', 'sucker'])}!`; msgT = 1.3;
+            flash = 1; pops.push({ text: `+${n} lbs`, t: 0 }); leap = { t: 0 };
           } else { msg = 'Too soon! You scared it off.'; msgT = 1.1; }
           phase = 'wait'; wait = rnd(1.4, 3.6);
         },
@@ -237,7 +242,16 @@ export function fishGame(onEnd) {
           ctx.fillStyle = '#d9372b'; ctx.beginPath(); ctx.arc(bx, by - 4, 9, Math.PI, 0); ctx.fill();
           ctx.fillStyle = '#f6efe0'; ctx.beginPath(); ctx.arc(bx, by - 4, 9, 0, Math.PI); ctx.fill();
           if (phase === 'bite') label(ctx, 'NOW!', bx, by - 30, 26, '#f6d48a');
-          if (msgT > 0 && msg) label(ctx, msg, W / 2, 50, 24, /Caught/.test(msg) ? '#f6d48a' : '#ffb4a2');
+          if (leap) {
+            const t = leap.t / 0.9, fx2 = bx - 40 + t * 120, fy2 = by - Math.sin(t * Math.PI) * 120;
+            ctx.save(); ctx.translate(fx2, fy2); ctx.rotate(-0.6 + t * 1.2);
+            ctx.fillStyle = '#9fb7a8'; ctx.beginPath(); ctx.ellipse(0, 0, 26, 10, 0, 0, 7); ctx.fill();
+            ctx.beginPath(); ctx.moveTo(-22, 0); ctx.lineTo(-38, -10); ctx.lineTo(-38, 10); ctx.fill();
+            ctx.fillStyle = '#20302a'; ctx.beginPath(); ctx.arc(14, -2, 2.4, 0, 7); ctx.fill(); ctx.restore();
+          }
+          for (const p of pops) { ctx.globalAlpha = Math.min(1, 1.6 - p.t); label(ctx, p.text, bx + 40, by - 60 - p.t * 60, 30, '#f6d48a'); ctx.globalAlpha = 1; }
+          if (msgT > 0 && msg) label(ctx, msg, W / 2 - 60, 50, 24, /Caught/.test(msg) ? '#f6d48a' : '#ffb4a2');
+          scoreboard(ctx, [['Fish caught', fish], ['Food', `${lbs} lbs`], ['Time', `${Math.ceil(time)}s`]], flash, W - 258);
         },
       };
     },

@@ -168,8 +168,8 @@ input[type=number] { font-family: var(--f-mono); width: 84px; text-align: right;
 .topbar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 
 /* map */
-.map { position: relative; aspect-ratio: 16 / 7.4; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); background: #4d7c96; touch-action: none; }
-@media (max-width: 640px) { .map { aspect-ratio: 4 / 3.3; } }
+.map { position: relative; aspect-ratio: 16 / 6.4; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); background: #4d7c96; touch-action: none; }
+@media (max-width: 640px) { .map { aspect-ratio: 4 / 2.9; } }
 .map svg { display: block; width: 100%; height: 100%; cursor: grab; user-select: none; }
 .map svg:active { cursor: grabbing; }
 .map-tools { position: absolute; right: 10px; top: 10px; display: flex; flex-direction: column; gap: 6px; }
@@ -209,9 +209,11 @@ input[type=number] { font-family: var(--f-mono); width: 84px; text-align: right;
 #mWagon.moving .m-pulse { animation: ring 1.2s ease-out infinite; }
 
 /* trail strip */
-.strip canvas.scene { aspect-ratio: 16 / 4.6; cursor: pointer; }
-@media (max-width: 640px) { .strip canvas.scene { aspect-ratio: 16 / 7; } }
-.strip-ctl { position: absolute; right: 12px; bottom: 12px; display: flex; gap: 8px; align-items: center; }
+.strip canvas.scene { aspect-ratio: 16 / 6.6; cursor: pointer; }
+@media (max-width: 640px) { .strip canvas.scene { aspect-ratio: 16 / 10.5; } }
+.trail-ctl { display: flex; gap: 10px; align-items: center; margin-top: -4px; }
+.trail-ctl .hint { flex: 1; margin: 0; }
+.speed { background: var(--panel) !important; border-color: var(--line) !important; }
 .go { display: inline-flex; align-items: center; gap: 8px; padding: 12px 22px 12px 16px; border-radius: 999px; border: 0; background: var(--accent); color: var(--accent-ink); font: 700 17px var(--f-body); cursor: pointer; box-shadow: 0 6px 18px rgba(0, 0, 0, .35); }
 .go:hover { background: #f0b552; }
 .go.stop { background: #f3ede0; color: #2a2218; }
@@ -237,7 +239,7 @@ input[type=number] { font-family: var(--f-mono); width: 84px; text-align: right;
 /* supplies */
 .supplies { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
 @media (max-width: 760px) { .supplies { grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); } }
-@media (max-width: 640px) { .go { padding: 9px 16px 9px 12px; font-size: 15px; } .strip-ctl { right: 8px; bottom: 8px; } }
+@media (max-width: 640px) { .trail-ctl .hint { font-size: 12px; } .go { padding: 11px 18px 11px 14px; } }
 .sup { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 8px; align-items: center; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--text); cursor: pointer; text-align: left; font: inherit; min-width: 0; }
 .sup .ico { grid-row: 1 / 3; color: var(--accent); }
 .sup b { font: 700 16px var(--f-mono); font-variant-numeric: tabular-nums; }

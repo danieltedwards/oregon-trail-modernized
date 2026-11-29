@@ -72,3 +72,25 @@ export function label(ctx, text, x, y, size = 16, color = '#f6efe0', align = 'ce
   ctx.fillText(text, x, y);
   ctx.textAlign = 'start';
 }
+
+/** A big on-canvas tally in the top-left corner, so the score is visible while you play. rows: [[label, value]] */
+export function scoreboard(ctx, rows, flash = 0, x0 = 14) {
+  const w = 230, h = 22 + rows.length * 40;
+  ctx.save();
+  ctx.translate(x0 - 14, 0);
+  ctx.save();
+  ctx.fillStyle = 'rgba(16,24,28,.78)';
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(14, 14, w, h, 12); else ctx.rect(14, 14, w, h);
+  ctx.fill();
+  if (flash > 0) { ctx.strokeStyle = `rgba(246,212,138,${flash})`; ctx.lineWidth = 4; ctx.stroke(); }
+  rows.forEach(([label, value], i) => {
+    const y = 50 + i * 40;
+    ctx.font = '600 15px "Libre Franklin", sans-serif'; ctx.fillStyle = '#c9d3cf'; ctx.textAlign = 'left';
+    ctx.fillText(label, 30, y);
+    ctx.font = '700 28px "IBM Plex Mono", monospace'; ctx.fillStyle = '#f6d48a'; ctx.textAlign = 'right';
+    ctx.fillText(String(value), w, y + 4);
+  });
+  ctx.restore();
+  ctx.restore();
+}
