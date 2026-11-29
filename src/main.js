@@ -31,6 +31,11 @@ addEventListener('keydown', (e) => {
 
 scene.hooks.push(mapFrame);
 startSceneLoop();
+
+// iOS Safari ignores user-scalable=no, so also cancel its pinch gestures. Double-tap zoom is turned off
+// in CSS with touch-action: manipulation, which keeps every tap as a click.
+// The map and minigames handle their own pinch and drag; this only stops the page itself zooming.
+for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
 titleScreen();
 
 // Offline support in production builds. A new version waits until the player chooses to reload.
