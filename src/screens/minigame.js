@@ -4,6 +4,7 @@ import { $, esc } from '../util.js';
 import { ui } from '../state.js';
 import { icon } from '../icons.js';
 import { show } from './show.js';
+import { enterLandscape, exitLandscape, waitingToRotate } from './landscape.js';
 
 /**
  * spec: { name, eyebrow, title, howto, w, h, hud: [[id, label]], pad: bool, quit: label,
@@ -19,6 +20,7 @@ export function miniGame(spec, onEnd) {
   <div class="mini-wrap ${spec.narrow ? 'raft-wrap' : ''}"><canvas id="mgC" width="${W}" height="${H}" aria-label="${esc(spec.title)}"></canvas></div>
   ${spec.pad ? `<div class="raft-pad ${spec.narrow ? 'raft-wrap' : ''}"><button class="btn" id="padL" aria-label="Left">◀</button><button class="btn" id="padR" aria-label="Right">▶</button></div>` : ''}
   ${spec.quit ? `<div class="actions"><button class="btn" id="mgQuit">${esc(spec.quit)}</button></div>` : ''}`);
+  if (spec.landscape !== false) enterLandscape();
   const cv = $('#mgC'), ctx = cv.getContext('2d');
   const keys = { l: 0, r: 0 }, pointer = { x: W / 2, y: H / 2, down: false };
   let done = false, last = performance.now(), game = null;
@@ -28,6 +30,7 @@ export function miniGame(spec, onEnd) {
     end: (result) => {
       if (done) return;
       done = true;
+      exitLandscape();
       removeEventListener('keydown', kd);
       removeEventListener('keyup', ku);
       onEnd(result);
@@ -51,6 +54,7 @@ export function miniGame(spec, onEnd) {
   game = spec.start(api);
   const frame = (t) => {
     if (done || ui.screen !== spec.name) return;
+    if (waitingToRotate()) { last = t; requestAnimationFrame(frame); return; }
     const dt = Math.min(0.05, (t - last) / 1000);
     last = t;
     api.time += dt;

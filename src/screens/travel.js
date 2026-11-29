@@ -19,6 +19,7 @@ import { huntIntro } from './hunt.js';
 import { raftIntro } from './raft.js';
 import { campScreen } from './camp.js';
 import { crossingGame, repairGame, forageGame, fishGame, dotsGame } from './games.js';
+import { crossingCutscene } from './cutscene.js';
 import { finish, gameOver } from './end.js';
 
 let travelTimer = null;
@@ -371,13 +372,15 @@ function riverModal() {
   const r = s.river, L = LM[curLm().id];
   const pct = clamp((r.depth / 10) * 100, 4, 100);
   const verdict = r.depth < 2.5 ? ['good', 'Shallow: safe to ford'] : r.depth < 3.5 ? ['warn', 'Wagon-bed deep: fording will be rough'] : ['bad', 'Deep: fording is dangerous'];
-  const game = (method) => () => crossingGame({ name: L.name, depth: r.depth, width: r.width, method }, (res) => { crossingResult(method, res); backToTrail(); });
+  const game = (method) => () => crossingCutscene(method, { river: L.name, depth: r.depth, intro: true },
+    () => crossingGame({ name: L.name, depth: r.depth, width: r.width, method }, (res) => { crossingResult(method, res); backToTrail(); }));
+  const scene = (method) => () => { const out = crossRiver(method); crossingCutscene(method, { river: L.name, depth: r.depth, ok: out.ok }, () => backToTrail()); };
   const btns = [
     { label: `${icon('wagon', 22)}<span>Ford it <small>Drive across. You steer.</small></span>`, cls: 'big', act: game('ford') },
     { label: `${icon('raft', 22)}<span>Caulk and float <small>Float the wagon. Strong current.</small></span>`, cls: 'big', act: game('float') },
   ];
-  if (r.ferry) btns.push({ label: `${icon('money', 22)}<span>Ferry · ${money(r.ferry)} <small>Safe. Wait about ${plural(r.wait, 'day')}.</small></span>`, cls: 'big', disabled: s.money < r.ferry, act: () => { crossRiver('ferry'); refreshTravel(); settle(); } });
-  if (r.guide) btns.push({ label: `${icon('party', 22)}<span>Hire a guide · 3 clothing <small>A Shoshone guide leads you across.</small></span>`, cls: 'big', disabled: s.clothing < 3, act: () => { crossRiver('guide'); refreshTravel(); settle(); } });
+  if (r.ferry) btns.push({ label: `${icon('money', 22)}<span>Ferry · ${money(r.ferry)} <small>Safe. Wait about ${plural(r.wait, 'day')}.</small></span>`, cls: 'big', disabled: s.money < r.ferry, act: scene('ferry') });
+  if (r.guide) btns.push({ label: `${icon('party', 22)}<span>Hire a guide · 3 clothing <small>A Shoshone guide leads you across.</small></span>`, cls: 'big', disabled: s.clothing < 3, act: scene('guide') });
   btns.push({ label: `${icon('rest', 22)}<span>Wait a day <small>The river may drop.</small></span>`, cls: 'big', act: () => { waitAtRiver(); refreshTravel(); settle(riverModal); } });
   btns.push({ label: 'Not yet' });
   openModal({ title: esc(L.name), tone: 'lm', icon: 'river', body: `

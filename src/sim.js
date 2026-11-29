@@ -405,6 +405,7 @@ export function crossRiver(method) {
   if (lines.length) queueModal({ title, tone, icon: 'river', body: lines.map((l) => `<p>${l}</p>`).join('') });
   s.riverDone = true;
   s.river = null;
+  return { ok: tone === 'good', title };
 }
 
 // ---------- trading ----------

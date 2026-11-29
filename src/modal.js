@@ -5,6 +5,9 @@ import { icon } from './icons.js';
 let pending = [];
 let afterPending = null;
 let serial = 0;
+let held = false;
+/** While held, queued dialogs wait (used during cutscenes). */
+export function holdDialogs(on) { held = on; }
 
 export const pendingCount = () => pending.length;
 export function queueModal(m) {
@@ -52,7 +55,7 @@ export const modalOpen = () => !$('#modal').hidden;
 /** Show the next queued dialog; when the queue is empty, run `after` (the latest one given). */
 export function drain(after) {
   if (after) afterPending = after;
-  if (modalOpen()) return;
+  if (held || modalOpen()) return;
   const m = pending.shift();
   if (m) {
     openModal(m);

@@ -8,9 +8,10 @@ import { icon } from '../icons.js';
 import { show } from './show.js';
 import { stopTravel, backToTrail } from './travel.js';
 import { award } from '../goals.js';
+import { enterLandscape, exitLandscape, waitingToRotate } from './landscape.js';
 
 const HUNT_SECONDS = 30;
-const carryLimit = () => Math.min(200, alive().length * 50);
+const carryLimit = () => Math.min(500, alive().length * 100); // 100 lbs per traveler
 
 export function huntIntro() {
   const s = state;
@@ -19,7 +20,7 @@ export function huntIntro() {
     return;
   }
   openModal({ title: 'Go hunting', icon: 'hunt', body: `<p>Hunting takes the rest of the day. Click or tap an animal to fire; each shot uses a round. Big game moves slowly; small game is quick. Aim for the body.</p>
-    <p class="muted">You have ${s.ammo} rounds and ${HUNT_SECONDS} seconds. Your party can carry ${carryLimit()} lbs of meat back to the wagon.</p>`,
+    <p class="muted">You have ${s.ammo} rounds and ${HUNT_SECONDS} seconds. Your ${plural(alive().length, 'traveler')} can carry ${carryLimit()} lbs of meat back to the wagon (100 lbs each), so don't waste shots past that.</p>`,
     buttons: [{ label: `${icon('hunt', 22)}<span>Head out</span>`, cls: 'big hot', act: huntScreen }, { label: 'Not now' }] });
 }
 
@@ -31,6 +32,7 @@ function huntScreen() {
     <div class="hud"><span>Rounds <b id="hR"></b></span><span>Meat <b id="hM">0</b> lbs</span><span>Carry limit <b>${carry}</b></span><span>Time <b id="hT"></b></span></div></div>
   <div class="mini-wrap"><canvas id="huntC" width="960" height="480" aria-label="Hunting grounds. Click or tap animals to shoot."></canvas></div>
   <div class="actions"><button class="btn" id="hEnd">Head back to the wagon</button></div>`);
+  enterLandscape();
   const cv = $('#huntC'), ctx = cv.getContext('2d'), W = 960, H = 480;
   const P = scenePalette();
   const decor = [];
@@ -103,6 +105,7 @@ function huntScreen() {
 
   function frame(t) {
     if (done || ui.screen !== 'hunt') return;
+    if (waitingToRotate()) { last = t; requestAnimationFrame(frame); return; }
     const dt = Math.min(0.05, (t - last) / 1000);
     last = t;
     time -= dt;
@@ -149,12 +152,21 @@ function huntScreen() {
     ctx.moveTo(aim.x - 22, aim.y); ctx.lineTo(aim.x - 6, aim.y); ctx.moveTo(aim.x + 6, aim.y); ctx.lineTo(aim.x + 22, aim.y);
     ctx.moveTo(aim.x, aim.y - 22); ctx.lineTo(aim.x, aim.y - 6); ctx.moveTo(aim.x, aim.y + 6); ctx.lineTo(aim.x, aim.y + 22);
     ctx.stroke();
-    ctx.save(); ctx.fillStyle = 'rgba(16,24,28,.78)'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(14, 14, 230, 142, 12) : ctx.rect(14, 14, 230, 142); ctx.fill();
-    [['Meat', `${meat} lbs`], ['Rounds', s.ammo], ['Time', `${Math.ceil(time)}s`]].forEach(([k, v], i) => {
-      ctx.font = '600 15px "Libre Franklin", sans-serif'; ctx.fillStyle = '#c9d3cf'; ctx.textAlign = 'left'; ctx.fillText(k, 30, 50 + i * 40);
-      ctx.font = '700 28px "IBM Plex Mono", monospace'; ctx.fillStyle = '#f6d48a'; ctx.textAlign = 'right'; ctx.fillText(String(v), 230, 54 + i * 40);
+    const full = meat >= carry;
+    ctx.save(); ctx.fillStyle = 'rgba(16,24,28,.78)'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(14, 14, 230, 182, 12) : ctx.rect(14, 14, 230, 182); ctx.fill();
+    // carry meter
+    ctx.fillStyle = '#2c3d44'; ctx.fillRect(30, 176, 198, 8);
+    ctx.fillStyle = full ? '#94c47e' : '#e3a43c'; ctx.fillRect(30, 176, 198 * Math.min(1, meat / carry), 8);
+    [['Meat shot', `${meat} lbs`], ['Can carry', `${carry} lbs`], ['Rounds', s.ammo], ['Time', `${Math.ceil(time)}s`]].forEach(([k, v], i) => {
+      ctx.font = '600 14px "Libre Franklin", sans-serif'; ctx.fillStyle = '#c9d3cf'; ctx.textAlign = 'left'; ctx.fillText(k, 30, 44 + i * 34);
+      ctx.font = '700 22px "IBM Plex Mono", monospace'; ctx.fillStyle = '#f6d48a'; ctx.textAlign = 'right'; ctx.fillText(String(v), 230, 46 + i * 34);
     });
     ctx.textAlign = 'left'; ctx.restore();
+    if (full) {
+      ctx.save(); ctx.font = '700 24px "Libre Franklin", sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(16,24,28,.85)';
+      const msg = "That's all you can carry. Head back to the wagon!";
+      ctx.strokeText(msg, W / 2 + 110, 46); ctx.fillStyle = '#b9dca6'; ctx.fillText(msg, W / 2 + 110, 46); ctx.restore();
+    }
     $('#hR').textContent = s.ammo;
     $('#hM').textContent = meat;
     $('#hT').textContent = Math.ceil(time) + 's';
@@ -164,6 +176,7 @@ function huntScreen() {
   function end() {
     if (done) return;
     done = true;
+    exitLandscape();
     const got = Math.min(meat, carry);
     s.food += got;
     const tally = {};
@@ -171,7 +184,10 @@ function huntScreen() {
     const killTxt = Object.entries(tally).map(([k, n]) => `${n} ${k}`).join(', ');
     log(got ? `Hunted ${got} lbs of meat${killTxt ? ` (${killTxt})` : ''}.` : 'A day of hunting brought back nothing.', got ? 'good' : '');
     queueModal({ title: got ? 'Back to camp' : 'Empty-handed', tone: got ? 'good' : '', icon: 'hunt',
-      body: `<p>${killTxt ? `You shot ${killTxt} for ${meat} lbs of meat.` : `You fired ${plural(shots, 'shot')} and brought nothing down.`}${meat > carry ? ` The party could only carry ${carry} lbs back to the wagon. The rest was left for the wolves.` : ''}</p>` });
+      body: killTxt ? `<p>You shot ${esc(killTxt)}.</p>
+        <div class="tally"><div><small>Meat shot</small><b>${meat} lbs</b></div><div><small>Carried to the wagon</small><b class="good">+${got} lbs</b></div>${meat > carry ? `<div><small>Left behind</small><b class="bad">${meat - carry} lbs</b></div>` : ''}</div>
+        ${meat > carry ? `<p class="muted">${plural(alive().length, 'traveler')} can carry about 100 lbs each, ${carry} lbs in all. The rest was left for the wolves.</p>` : ''}`
+        : `<p>You fired ${plural(shots, 'shot')} and brought nothing down.</p>` });
     if (tally.bison) award('bison');
     advanceDay('hunt', { noEvents: true });
     backToTrail();

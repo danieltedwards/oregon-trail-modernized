@@ -248,7 +248,7 @@ function drawScene(dt) {
   }
 }
 
-function drawWagon(ctx, x, y, cam, moving, phase, oxen, broken) {
+export function drawWagon(ctx, x, y, cam, moving, phase, oxen, broken) {
   const ink = '#2a1d12';
   ctx.save();
   ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.beginPath(); ctx.ellipse(x - 40, y + 4, 120, 6, 0, 0, 7); ctx.fill();
