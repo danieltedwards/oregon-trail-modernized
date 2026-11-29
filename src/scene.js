@@ -329,6 +329,21 @@ function drawLandmark(ctx, L, x, y, H, P) {
     ctx.lineTo(x - H * 0.025, y - H * 0.44); ctx.lineTo(x + H * 0.025, y - H * 0.45); ctx.lineTo(x + H * 0.035, y - H * 0.2);
     ctx.quadraticCurveTo(x + H * 0.08, y - H * 0.12, x + H * 0.3, y); ctx.fill();
     ctx.fillStyle = 'rgba(0,0,0,.12)'; ctx.fillRect(x + 2, y - H * 0.44, H * 0.02, H * 0.24);
+  } else if (L.kind === 'rock' && L.shape === 'courthouse') {
+    ctx.fillStyle = tone([170, 140, 110]);
+    ctx.beginPath(); ctx.moveTo(x - H * 0.36, y); ctx.lineTo(x - H * 0.3, y - H * 0.16); ctx.lineTo(x - H * 0.06, y - H * 0.2); ctx.lineTo(x + H * 0.02, y - H * 0.12); ctx.lineTo(x + H * 0.06, y); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(x + H * 0.1, y); ctx.lineTo(x + H * 0.14, y - H * 0.1); ctx.lineTo(x + H * 0.24, y - H * 0.1); ctx.lineTo(x + H * 0.3, y); ctx.fill();
+  } else if (L.kind === 'rock' && L.shape === 'bluff') {
+    ctx.fillStyle = tone([160, 130, 100]);
+    ctx.beginPath(); ctx.moveTo(x - H * 0.55, y); ctx.lineTo(x - H * 0.4, y - H * 0.2); ctx.lineTo(x - H * 0.1, y - H * 0.26); ctx.lineTo(x + H * 0.05, y - H * 0.22); ctx.lineTo(x + H * 0.12, y - H * 0.08); ctx.lineTo(x + H * 0.22, y - H * 0.18); ctx.lineTo(x + H * 0.5, y - H * 0.14); ctx.lineTo(x + H * 0.6, y); ctx.fill();
+    ctx.fillStyle = 'rgba(0,0,0,.1)'; ctx.fillRect(x - H * 0.3, y - H * 0.16, H * 0.5, 3);
+  } else if (L.kind === 'falls') {
+    ctx.fillStyle = tone([120, 110, 100]); ctx.fillRect(x - H * 0.2, y - H * 0.1, H * 0.4, H * 0.1);
+    const t = performance.now() / 300;
+    ctx.strokeStyle = 'rgba(235,246,252,.85)'; ctx.lineWidth = 2;
+    for (let i = 0; i < 9; i++) { const xx = x - H * 0.18 + i * H * 0.045; ctx.beginPath(); ctx.moveTo(xx, y - H * 0.1); ctx.lineTo(xx + Math.sin(t + i) * 2, y); ctx.stroke(); }
+  } else if (L.kind === 'meadow') {
+    ctx.fillStyle = tone([110, 160, 90]); ctx.beginPath(); ctx.ellipse(x, y, H * 0.45, H * 0.05, 0, Math.PI, 0); ctx.fill();
   } else if (L.kind === 'rock') {
     ctx.fillStyle = tone([150, 140, 128]);
     ctx.beginPath(); ctx.ellipse(x, y, H * 0.42, H * 0.16, 0, Math.PI, 0); ctx.fill();

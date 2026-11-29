@@ -8,7 +8,7 @@ It's an original game in the spirit of the classic trail games, built on the rea
 
 The game is built to be played by clicking, with reading second.
 
-- **A full interactive trail map.** Real geography from Missouri to Oregon: rivers, mountain ranges, the homelands of the nations along the route, and every landmark. The wagon moves along the path. Drag to pan, pinch or use the buttons to zoom, and click a landmark for details. Both forks show until you choose one.
+- **A full interactive trail map.** Real geography from Missouri to Oregon: rivers, mountain ranges, the homelands of the nations along the route, and 24 landmarks. The wagon moves along the path. Drag to pan, pinch or use the buttons to zoom, and click a landmark for details. Both forks show until you choose one.
 - **A trail strip with things to click while you travel.** Pick up berries, herbs, lost cargo, springs and shot pouches. Chase off rattlesnakes and clear boulders before the wagon reaches them.
 - **Interactive tasks:**
   - Steer the wagon across rivers.

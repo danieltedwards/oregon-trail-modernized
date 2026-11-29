@@ -9,6 +9,7 @@ export const GOALS = [
   { id: 'fourth', icon: 'star', title: 'On schedule', desc: 'Reach Independence Rock by the Fourth of July.', pts: 300 },
   { id: 'carve', icon: 'chisel', title: 'Leave your mark', desc: 'Carve your mark on Independence Rock.', pts: 100 },
   { id: 'divide', icon: 'spring', title: 'Pacific waters', desc: 'Drink from Pacific Springs at South Pass.', pts: 50 },
+  { id: 'ice', icon: 'spring', title: 'Ice in summer', desc: 'Dig ice out of the ground at Ice Slough.', pts: 75 },
   { id: 'soda', icon: 'spring', title: 'Fizzy water', desc: 'Taste the water at Soda Springs.', pts: 50 },
   { id: 'bison', icon: 'bison', title: 'Buffalo hunter', desc: 'Bring down a bison.', pts: 150 },
   { id: 'fish', icon: 'fish', title: 'Angler', desc: 'Catch 6 fish.', pts: 100 },

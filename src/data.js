@@ -34,15 +34,27 @@ export const LM = {
   kearny: { name: 'Fort Kearny', kind: 'fort', store: 1.25,
     desc: 'A new Army post on the Platte River, built this very year to watch over the trail. The Platte runs wide and shallow, braided with sandbars.',
     tips: ['A private: "The Platte\'s a mile wide and an inch deep. Boil what you drink."', 'The post surgeon: "Cholera follows the crowds. Camp upstream of other trains when you can."'] },
+  ashhollow: { name: 'Ash Hollow', kind: 'spring',
+    desc: 'A shady ravine of ash trees and cold springs, reached by dropping down the steep face of Windlass Hill. Wagons are let down the slope on ropes, wheels locked.',
+    tips: ['A teamster: "Lock every wheel on Windlass Hill and hold the ropes tight. I watched a wagon run away down it yesterday."', 'A woman filling buckets: "Best water since the Missouri. Drink your fill."'] },
+  courthouse: { name: 'Courthouse Rock', kind: 'rock', shape: 'courthouse',
+    desc: 'Two great clay and sandstone buttes, Courthouse Rock and Jail Rock, rising from the North Platte valley. From the top you can see Chimney Rock to the west.',
+    tips: ['A boy: "It looks close, but it took Pa three hours to walk out to it!"', 'A scout: "Climb it and you can see the trail for a day ahead."'] },
   chimney: { name: 'Chimney Rock', kind: 'rock', shape: 'chimney',
     desc: 'A clay and sandstone spire rising about 300 feet above the North Platte valley. Travelers see it for days before they reach it, and many sketch it in their diaries.',
     tips: ['A diarist: "Three days I watched it grow. Distances out here lie to you."', 'A scout: "Scotts Bluff is just past here. The road climbs through Mitchell Pass."'] },
+  scotts: { name: 'Scotts Bluff', kind: 'rock', shape: 'bluff',
+    desc: 'A massive bluff over the North Platte. The trail climbs through Robidoux Pass, where a French trader keeps a blacksmith shop and a store of sorts.',
+    tips: ['Joseph Robidoux\'s smith: "Bring me your broken iron. Five dollars and I\'ll have you rolling."', 'A traveler: "The bluffs are named for a fur trader left behind to die here, years back."'] },
   laramie: { name: 'Fort Laramie', kind: 'fort', store: 1.5,
     desc: 'An adobe-walled fur-trading post where the Laramie River meets the North Platte. Lakota and Cheyenne families camp nearby to trade. The plains end here and the hills begin.',
     tips: ['A trader: "Lighten your load before the mountains. You\'ll see stoves and trunks dumped along the road from here on."', 'A clerk: "Buy what you need here. Prices only climb from Laramie west."'] },
   indrock: { name: 'Independence Rock', kind: 'rock', shape: 'dome',
     desc: 'A great granite dome beside the Sweetwater River, covered in names painted and carved by emigrants. Trains hope to reach it by the Fourth of July to stay on schedule.',
     tips: ['A trail captain: "Here by the Fourth? Then you\'re on time. Carve your name and keep moving."', 'A traveler: "The Sweetwater is good water, but the nights up high get cold. Keep warm clothes handy."'] },
+  iceslough: { name: 'Ice Slough', kind: 'spring',
+    desc: 'A marshy hollow where a layer of ice lies under the sod even in July. Dig down a foot or two and you can chip out ice for your water barrels.',
+    tips: ['A child: "Ice! In summer! Papa says it\'s a miracle."', 'A guide: "Dig through the turf. The ice keeps under the peat all year."'] },
   southpass: { name: 'South Pass', kind: 'pass', branch: true,
     desc: 'A broad, gentle saddle over the Continental Divide, about 7,400 feet up. It hardly looks like a mountain pass, but from here the streams run toward the Pacific.',
     tips: ['A guide: "The Sublette Cutoff saves near a week, but it\'s fifty miles without water. Fill everything you own."', 'A blacksmith\'s helper: "Fort Bridger has a forge and a store, if your wagon needs mending."'] },
@@ -58,15 +70,24 @@ export const LM = {
   hall: { name: 'Fort Hall', kind: 'fort', store: 1.75,
     desc: 'A Hudson\'s Bay Company post on the Snake River. Some trains turn south for California here. The Oregon road follows the Snake west across dry lava country.',
     tips: ['The clerk: "The Snake country is dry and the grass is poor. Spare your oxen."', 'A guide: "Oregon is the right-hand road. California is the left. Don\'t mix them up."'] },
+  salmonfalls: { name: 'Salmon Falls', kind: 'falls',
+    desc: 'The Snake River tumbles over ledges here, and Shoshone families spear salmon from the rocks. They trade dried fish to travelers.',
+    tips: ['A Shoshone fisherman: "Salmon for cloth or a shirt. Good fish, dried in the sun."', 'A traveler: "Buy all the salmon you can carry. The country ahead is hungry country."'] },
   snake: { name: 'Snake River Crossing', kind: 'river', river: { depth: [4, 8], width: [880, 1100], guide: true },
     desc: 'Three islands split the river into channels here, but the current between them is strong. Shoshone guides lead wagons across for trade goods.',
     tips: ['A Shoshone guide: "The middle channel is deeper than it looks. For three sets of clothing I will lead your wagon across."', 'A teamster: "Some trains skip this crossing and stay on the south bank. Longer and drier, but no swimming."'] },
   boise: { name: 'Fort Boise', kind: 'fort', store: 2,
     desc: 'A small Hudson\'s Bay Company post near the mouth of the Boise River. Supplies are scarce and dear this far west.',
     tips: ['The trader: "The Blue Mountains are next. Steep up and steeper down. Check your ropes."', 'A traveler: "The Grande Ronde valley is beautiful. Rest your team there before the climb."'] },
+  granderonde: { name: 'Grande Ronde Valley', kind: 'meadow',
+    desc: 'A round, green valley ringed by mountains, with deep grass and clear streams. Trains rest their teams here before the climb over the Blue Mountains.',
+    tips: ['A Cayuse horseman: "Let your animals eat. The mountains ahead have little grass."', 'A traveler: "Prettiest country since Missouri. Wish we could stay."'] },
   bluemts: { name: 'Blue Mountains', kind: 'mountain',
     desc: 'Steep, timbered ridges. Men cut trees to clear the road, and wagons are lowered down the worst slopes with ropes wrapped around stumps.',
     tips: ['A road crew foreman: "Snow comes early up here. Don\'t linger."', 'A traveler: "From the top you can see Mount Hood on a clear day. That\'s nearly Oregon."'] },
+  deschutes: { name: 'Deschutes River Crossing', kind: 'river', river: { depth: [3, 6], width: [180, 300], ferry: 3 },
+    desc: 'A swift, cold river running north into the Columbia between rock walls. Local men ferry wagons across in canoes lashed together.',
+    tips: ['A canoe man: "Three dollars and we take your wagon across. The current is too strong for oxen."', 'A traveler: "One more river, then The Dalles."'] },
   dalles: { name: 'The Dalles', kind: 'town', store: 2.2, finalChoice: true,
     desc: 'The wagon road ends at the Columbia River. From here you can raft through the gorge, or take the Barlow Road around the south shoulder of Mount Hood.',
     tips: ['A boatman: "The gorge is fast and full of rocks. Keep your raft off the banks."', 'A settler: "Barlow charges five dollars a wagon for his road. It\'s steep, but it\'s dry land."'] },
@@ -74,17 +95,17 @@ export const LM = {
 };
 
 export const REGION_OF = {
-  independence: 'plains', kansas: 'plains', bigblue: 'plains', kearny: 'plains', chimney: 'plains',
-  laramie: 'highplains', indrock: 'highplains', southpass: 'highplains',
+  independence: 'plains', kansas: 'plains', bigblue: 'plains', kearny: 'plains', ashhollow: 'plains', courthouse: 'plains', chimney: 'plains', scotts: 'plains',
+  laramie: 'highplains', indrock: 'highplains', iceslough: 'highplains', southpass: 'highplains', salmonfalls: 'desert', granderonde: 'forest', deschutes: 'forest',
   green: 'rockies', bridger: 'rockies', soda: 'rockies', hall: 'rockies',
   snake: 'desert', boise: 'desert', bluemts: 'forest', dalles: 'forest', valley: 'cascades',
 };
 
 // [landmark id, miles from the previous landmark, dry stretch?]
-const ROUTE_PRE = [['independence', 0], ['kansas', 102], ['bigblue', 83], ['kearny', 119], ['chimney', 250], ['laramie', 86], ['indrock', 190], ['southpass', 102]];
+const ROUTE_PRE = [['independence', 0], ['kansas', 102], ['bigblue', 83], ['kearny', 119], ['ashhollow', 160], ['courthouse', 70], ['chimney', 20], ['scotts', 22], ['laramie', 64], ['indrock', 190], ['iceslough', 62], ['southpass', 40]];
 const BRANCH_A = [['green', 125, true], ['soda', 130]]; // Sublette Cutoff
 const BRANCH_B = [['green', 90], ['bridger', 55], ['soda', 195]]; // by Fort Bridger
-const ROUTE_POST = [['hall', 57], ['snake', 182], ['boise', 113], ['bluemts', 160], ['dalles', 125], ['valley', 100]];
+const ROUTE_POST = [['hall', 57], ['salmonfalls', 140], ['snake', 42], ['boise', 113], ['granderonde', 120], ['bluemts', 40], ['deschutes', 110], ['dalles', 15], ['valley', 100]];
 
 /** The full route with cumulative miles. Branch 'A' is the Sublette Cutoff, 'B' the Fort Bridger road. */
 export function buildRoute(branch) {

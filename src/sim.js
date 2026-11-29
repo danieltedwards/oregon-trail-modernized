@@ -90,6 +90,14 @@ export function advanceDay(mode, opts = {}) {
     s.warnedLow = true;
   }
   if (daysLeft > 14) s.warnedLow = false;
+  // food spoils: faster in heat and wet weather
+  const spoilRate = w.t >= 80 ? 0.005 : w.kind === 'rain' || w.kind === 'storm' ? 0.004 : 0.0015;
+  const spoiled = Math.floor(s.food * spoilRate);
+  if (spoiled > 0) {
+    s.food -= spoiled;
+    s.spoiledWeek = (s.spoiledWeek || 0) + spoiled;
+    if (s.day % 7 === 0) { log(`${s.spoiledWeek} lbs of food spoiled this week.`, 'bad'); s.spoiledWeek = 0; }
+  }
 
   const cold = w.t < 42;
   const short = !cold ? 0 : s.clothing < living.length ? 2 : s.clothing < living.length * 2 ? 1 : 0;
@@ -123,7 +131,7 @@ export function advanceDay(mode, opts = {}) {
     if (p.health <= 0) { dying.push([p, cause]); continue; }
     if (p.riding && !p.sick && p.health >= 90) { p.riding = false; log(`${p.name} feels well enough to walk again.`, 'good'); }
     if (!p.sick) {
-      const pr = 0.0055 + ((100 - p.health) / 100) * 0.035 + (s.rations === 1 ? 0.008 : 0)
+      const pr = 0.007 + ((100 - p.health) / 100) * 0.035 + (s.rations === 1 ? 0.008 : 0)
         + (mode === 'travel' && s.pace === 3 ? 0.008 : 0) + (starving ? 0.02 : 0) + (w.kind === 'blizzard' ? 0.01 : 0);
       if (chance(pr)) {
         const dz = pickW(DISEASES);
@@ -135,10 +143,10 @@ export function advanceDay(mode, opts = {}) {
   }
 
   // oxen
-  let od = mode === 'rest' ? 6 : mode === 'travel' ? 1 : 2.5;
+  let od = mode === 'rest' ? 6 : mode === 'travel' ? 0.2 : 2.5;
   if (mode === 'travel') od += [0, 0, -2, -4.5][s.pace];
-  const poorGrass = reg === 'desert' || mo >= 9 || mo <= 2;
-  if (poorGrass) od -= 2.5;
+  const poorGrass = reg === 'desert' || mo >= 8 || mo <= 2;
+  if (poorGrass) od -= 2.2;
   if (s.prof === 'farmer') od += 1.5;
   if (dry) od -= 4;
   if (w.kind === 'blizzard') od -= 3;
@@ -163,6 +171,7 @@ export function advanceDay(mode, opts = {}) {
       m *= { rain: 0.85, storm: 0.7, snow: 0.55, blizzard: 0.2 }[w.kind] || 1;
       m *= 0.7 + 0.3 * avgHealth() / 100;
       m *= 1 - 0.05 * alive().filter((p) => p.riding).length;
+      if (s.convoy > 0) { m *= 0.9; s.convoy--; }
       m *= rnd(0.88, 1.12);
       m = Math.max(1, Math.round(m));
       const toGo = n.mile - s.miles;
@@ -185,7 +194,7 @@ export function advanceDay(mode, opts = {}) {
   }));
   dying.forEach(([p, c]) => killPerson(p, c));
   if (!opts.noEvents && alive().length) {
-    if (mode === 'travel' && !res.arrived && !res.blocked && chance(s.scouted > 0 ? 0.07 : 0.11)) rollEvent('travel');
+    if (mode === 'travel' && !res.arrived && !res.blocked && chance(s.scouted > 0 ? 0.13 : 0.2)) rollEvent('travel');
     else if (mode === 'rest' && chance(0.03)) rollEvent('rest');
   }
   if (mode === 'travel' && s.scouted > 0) s.scouted--;
@@ -209,7 +218,60 @@ export function rollEvent(mode) {
   const s = state, reg = region(), mo = date().getMonth(), living = alive();
   const plains = reg === 'plains' || reg === 'highplains';
   const list = [
-    { w: mode === 'travel' ? 3.2 : 0, run() {
+    { w: 1.2, run() {
+      choice('Another wagon train', 'party', 'A train of eleven wagons from Ohio catches up and invites you to travel with them for a while.', [
+        { label: 'Travel together <small>Safer for a few days, a little slower</small>', icon: 'party', act: () => { s.scouted = Math.max(s.scouted, 4); s.convoy = 4; ev('Strength in numbers', 'You fall in with the Ohio train. Their scouts ride ahead each morning.', 'good'); } },
+        { label: 'Trade with them <small>See what they have</small>', icon: 'trade', act: () => { s.tradeOffer = null; ev('Trading', 'They have goods to trade. Open Trade when you stop.'); } },
+        { label: 'Go on alone', icon: 'walk' },
+      ]);
+    } },
+    { w: mode === 'travel' && (mo >= 4 && mo <= 7) ? 1.2 : 0.3, run() {
+      choice('Storm coming', 'storm', 'Black clouds are piling up in the west and the wind smells of rain. Lightning walks across the hills.', [
+        { label: 'Make camp and shelter <small>Lose a day, stay dry</small>', icon: 'camp', act: () => { ev('Sheltered', 'The storm roared all night, but the wagon cover held and everyone stayed dry.'); passDays(1); } },
+        { label: 'Push on <small>Risky</small>', icon: 'wagon', act: () => {
+          if (chance(0.5)) { const f = Math.round(s.food * 0.08); s.food -= f; alive().forEach((p) => (p.health = clamp(p.health - 6, 1, 100))); ev('Caught in the storm', `Hail and rain soaked everything. ${f} lbs of food were ruined and everyone is chilled.`, 'bad'); }
+          else ev('Outran it', 'The storm passed to the north. You kept your miles.', 'good');
+        } },
+      ]);
+    } },
+    { w: s.oxen > 1 ? 1.2 : 0, run() {
+      choice('A sick ox', 'oxen', 'One of the oxen is down on its knees, breathing hard. It may have eaten something bad.', [
+        { label: 'Rest it a day <small>Lose a day</small>', icon: 'rest', act: () => { s.oxenHealth = clamp(s.oxenHealth + 15, 0, 100); ev('Back on its feet', 'After a day of rest and water the ox is standing again.', 'good'); passDays(1); } },
+        { label: 'Give it medicine', icon: 'medicine', disabled: s.medicine < 1, act: () => { s.medicine--; s.oxenHealth = clamp(s.oxenHealth + 10, 0, 100); ev('Dosed', 'A bottle of salts did the trick. The ox is pulling again.', 'good'); } },
+        { label: 'Keep going <small>It might not make it</small>', icon: 'walk', act: () => { if (chance(0.5)) { s.oxen--; ev('The ox died', `It collapsed in the traces an hour later. ${plural(s.oxen, 'ox', 'oxen')} left.`, 'bad'); } else ev('It made it', 'The ox staggered on and seems to be recovering.'); } },
+      ]);
+    } },
+    { w: mode === 'travel' ? 1 : 0, run() {
+      choice('Oxen scattered', 'oxen', 'Something spooked the oxen in the night. Two of them are gone.', [
+        { label: 'Search for them <small>Takes a day</small>', icon: 'scout', act: () => { if (chance(0.75)) ev('Found them', 'You found both oxen grazing in a draw three miles back.', 'good'); else { s.oxen = Math.max(0, s.oxen - 1); ev('One is lost', `You found one. The other is gone for good. ${plural(s.oxen, 'ox', 'oxen')} left.`, 'bad'); } passDays(1); } },
+        { label: 'Leave them', icon: 'walk', act: () => { s.oxen = Math.max(0, s.oxen - 2); ev('Two oxen lost', `You can't spare the time. ${plural(s.oxen, 'ox', 'oxen')} left.`, 'bad'); } },
+      ]);
+    } },
+    { w: mode === 'travel' ? 1 : 0, run() {
+      choice('A creek in the way', 'river', 'A muddy creek with steep banks cuts across the trail.', [
+        { label: 'Drive straight across', icon: 'wagon', act: () => { if (chance(0.3)) { const f = Math.round(s.food * 0.05); s.food -= f; ev('Soaked', `The wagon lurched and water poured in. ${f} lbs of food ruined.`, 'bad'); } else ev('Across', 'The oxen plunged through and up the other side.', 'good'); } },
+        { label: 'Dig down the banks first <small>Takes half a day, safe</small>', icon: 'repair', act: () => { s.oxenHealth = clamp(s.oxenHealth - 4, 0, 100); ev('Across', 'You cut the banks down with shovels and crossed without trouble.', 'good'); } },
+      ]);
+    } },
+    { w: 0.8, run() {
+      choice('A lost child', 'party', 'A girl of about eight is wandering alone beside the trail. She says her family\'s wagon left without her this morning.', [
+        { label: 'Take her to her family <small>Takes a day</small>', icon: 'scout', act: () => { const it = pick(['food', 'medicine', 'clothing']); const n = { food: 50, medicine: 2, clothing: 2 }[it]; addAmt(it, n); ev('Reunited', `Her mother wept and hugged her, and her father pressed ${fmtAmt(it, n)} on you.`, 'good'); passDays(1); } },
+        { label: 'Point her up the trail', icon: 'walk', act: () => ev('Moving on', 'She runs off up the road. You hope she finds them.') },
+      ]);
+    } },
+    { w: mode === 'travel' ? 0.8 : 0, run() {
+      choice('Dumped belongings', 'crate', 'Someone has abandoned a cast-iron stove, a trunk of books and a heavy oak dresser beside the trail to lighten their load.', [
+        { label: 'Search the trunk', icon: 'scout', act: () => { if (chance(0.5)) { s.medicine++; ev('A find', 'Under the books: a bottle of medicine.', 'good'); } else ev('Only books', 'Sermons and almanacs. Nothing you need.'); } },
+        { label: 'Leave it all', icon: 'walk' },
+      ]);
+    } },
+    { w: 0.7, run() {
+      choice('Traders on the road', 'trade', 'A Shoshone family with packhorses offers dried meat and fresh camas roots in exchange for cloth or a shirt.', [
+        { label: 'Trade a set of clothing for 60 lbs of food', icon: 'food', disabled: s.clothing < 1, act: () => { s.clothing--; s.food += 60; bump('trades'); ev('A good trade', 'Sixty pounds of dried meat and roots. The children like the roots best.', 'good'); } },
+        { label: 'No thanks', icon: 'walk' },
+      ]);
+    } },
+    { w: mode === 'travel' ? 3.6 : 0, run() {
       const part = pick(['wheel', 'axle', 'tongue']);
       if (s.parts[part] > 0) { s.parts[part]--; ev(`Broken wagon ${part}`, `A ${part} cracked on rough ground. You swapped in your spare and lost a few hours.`); return; }
       if (chance(s.prof === 'smith' ? 0.65 : 0.25)) {
@@ -639,6 +701,20 @@ export const LM_TASKS = {
   indrock: { label: 'Carve your mark', icon: 'chisel', game: 'carve', goal: 'carve' },
   southpass: { label: 'Drink from Pacific Springs', icon: 'spring', goal: 'divide', run: () => { alive().forEach((p) => (p.health = clamp(p.health + 4, 0, 100))); return 'The first water you have tasted that flows to the Pacific (+4 health).'; } },
   soda: { label: 'Taste the springs', icon: 'spring', goal: 'soda', run: () => { alive().forEach((p) => (p.health = clamp(p.health + 5, 0, 100))); return 'It fizzes on the tongue. The children ask for more (+5 health).'; } },
+  ashhollow: { label: 'Rest in the ash grove', icon: 'herbs', run: () => { alive().forEach((p) => (p.health = clamp(p.health + 6, 0, 100))); state.oxenHealth = clamp(state.oxenHealth + 10, 0, 100); return 'Shade, cold springs and green grass. People and oxen both recover a little (+6 health).'; } },
+  courthouse: { label: 'Climb Courthouse Rock', icon: 'scout', run: () => { state.scouted = Math.max(state.scouted, 4); return 'From the top you can see Chimney Rock and the trail for miles. Fewer surprises for the next few days.'; } },
+  scotts: { label: "Robidoux's blacksmith ($5)", icon: 'repair', run: () => {
+    if (state.money < 5) return null;
+    state.money -= 5; state.broken = null; state.parts.wheel++;
+    return 'The smith checks every iron on the wagon and sells you a spare wheel (+1 spare wheel).';
+  } },
+  iceslough: { label: 'Dig for ice', icon: 'spring', goal: 'ice', run: () => { alive().forEach((p) => (p.health = clamp(p.health + 5, 0, 100))); return 'A foot under the sod: ice! Cold water for everyone (+5 health).'; } },
+  salmonfalls: { label: 'Trade for salmon', icon: 'fish', run: () => {
+    if (state.clothing >= 1) { state.clothing--; state.food += 80; bump('trades'); return 'One shirt buys 80 lbs of dried salmon (+80 lbs food, -1 clothing).'; }
+    if (state.money >= 4) { state.money -= 4; state.food += 60; return 'Four dollars buys 60 lbs of dried salmon (+60 lbs food).'; }
+    return null;
+  } },
+  granderonde: { label: 'Graze the team', icon: 'oxen', run: () => { passDays(1); state.oxenHealth = clamp(state.oxenHealth + 35, 0, 100); return 'A full day on deep grass. The oxen are fat and strong again (+35 oxen health).'; } },
   bluemts: { label: 'Cut timber for a spare axle', icon: 'timber', run: () => { passDays(1); state.parts.axle++; return 'A day with the axe gives you a stout new axle (+1 spare axle).'; } },
 };
 /** Do a one-time landmark activity that doesn't need a minigame. Returns the result text or null. */
@@ -657,4 +733,22 @@ export function completeTaskGame(id) {
   state.tasksDone[id] = true;
   if (t.goal) award(t.goal);
   log(t.label + '.', 'good');
+}
+
+// ---------- choices that happen on arrival at certain landmarks ----------
+/** Steep descents that must be handled on arrival. Queues a choice, if this landmark has one. */
+export function arrivalChoice(id) {
+  const s = state;
+  const hill = (title, body) => choice(title, 'mountain', body, [
+    { label: 'Lower the wagon on ropes <small>Slow and safe, half a day</small>', icon: 'party', act: () => { alive().forEach((p) => (p.health = clamp(p.health - 3, 1, 100))); ev('Safely down', 'Hand over hand, the men let the wagon down the slope. Everyone is worn out.', 'good'); } },
+    { label: 'Lock the wheels and drive down <small>Fast, risky</small>', icon: 'wagon', act: () => {
+      if (chance(0.4)) {
+        const part = pick(['wheel', 'axle', 'tongue']);
+        if (s.parts[part] > 0) { s.parts[part]--; ev('Rough ride', `The wagon skidded and cracked a ${part}. You fitted a spare at the bottom.`, 'bad'); }
+        else { s.broken = part; ev('Runaway wagon', `The wagon slid out of control and broke a ${part}. You have no spare.`, 'bad'); }
+      } else ev('Made it', 'The wagon slid and bucked, but it reached the bottom in one piece.', 'good');
+    } },
+  ]);
+  if (id === 'ashhollow') hill('Windlass Hill', 'The trail drops down a slope so steep the oxen can barely stand. Ash Hollow is at the bottom.');
+  if (id === 'bluemts') hill('A steep descent', 'The road off the ridge plunges down through the timber. Other trains have left tree stumps scarred by ropes.');
 }

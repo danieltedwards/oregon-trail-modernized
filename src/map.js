@@ -25,45 +25,50 @@ const smoothD = (p) => {
 // ---------- geography (latitude, longitude) ----------
 const POS = {
   independence: [39.09, -94.42], kansas: [39.06, -95.68], bigblue: [39.8, -96.65], kearny: [40.64, -99.0],
-  chimney: [41.7, -103.35], laramie: [42.2, -104.56], indrock: [42.49, -107.13], southpass: [42.36, -108.92],
+  ashhollow: [41.29, -102.12], courthouse: [41.6, -103.11], chimney: [41.7, -103.35], scotts: [41.83, -103.71], laramie: [42.2, -104.56],
+  indrock: [42.49, -107.13], iceslough: [42.5, -107.95], southpass: [42.36, -108.92], salmonfalls: [42.71, -114.85], granderonde: [45.32, -117.95], deschutes: [45.63, -120.91],
   'green@A': [42.1, -110.12], 'green@B': [41.72, -109.78], bridger: [41.32, -110.39], soda: [42.65, -111.6],
-  hall: [43.02, -112.43], snake: [42.95, -115.31], boise: [43.81, -117.0], bluemts: [45.35, -118.25],
+  hall: [43.02, -112.43], snake: [42.95, -115.31], boise: [43.81, -117.0], bluemts: [45.62, -118.55],
   dalles: [45.6, -121.18], valley: [45.36, -122.6],
 };
 const VIA = {
   'independence-kansas': [[38.96, -95.05]],
   'kansas-bigblue': [[39.3, -96.2]],
   'bigblue-kearny': [[40.15, -97.6], [40.55, -98.4]],
-  'kearny-chimney': [[40.78, -100.3], [41.13, -101.3], [41.3, -102.1], [41.55, -102.85]],
-  'chimney-laramie': [[41.83, -103.7], [42.05, -104.2]],
+  'kearny-ashhollow': [[40.78, -100.3], [41.13, -101.3]],
+  'ashhollow-courthouse': [[41.45, -102.6]],
+  'scotts-laramie': [[42.05, -104.2]],
   'laramie-indrock': [[42.45, -105.2], [42.86, -106.3], [42.62, -106.85]],
-  'indrock-southpass': [[42.45, -107.9]],
+  'indrock-iceslough': [[42.45, -107.6]],
   'southpass-green@A': [[42.3, -109.5]],
   'southpass-green@B': [[42.1, -109.35]],
   'green@A-soda': [[42.3, -110.7], [42.55, -111.2]],
   'green@B-bridger': [[41.5, -110.05]],
   'bridger-soda': [[41.75, -110.85], [42.25, -111.2]],
   'soda-hall': [[42.85, -112.0]],
-  'hall-snake': [[42.78, -112.85], [42.6, -113.7], [42.6, -114.5]],
+  'hall-salmonfalls': [[42.78, -112.85], [42.6, -113.7], [42.6, -114.4]],
   'snake-boise': [[43.4, -116.2]],
-  'boise-bluemts': [[44.3, -117.25], [45.0, -117.85]],
-  'bluemts-dalles': [[45.65, -119.0], [45.7, -120.2]],
+  'boise-granderonde': [[44.3, -117.25], [45.0, -117.75]],
+  'bluemts-deschutes': [[45.65, -119.2], [45.7, -120.2]],
   'dalles-valley@raft': [[45.7, -121.55], [45.62, -121.95], [45.58, -122.35], [45.62, -122.66], [45.45, -122.62]],
   'dalles-valley@barlow': [[45.25, -121.4], [45.28, -121.75], [45.3, -122.05], [45.35, -122.35]],
 };
 const SHORT = {
   independence: 'Independence', kansas: 'Kansas River', bigblue: 'Big Blue', kearny: 'Fort Kearny', chimney: 'Chimney Rock',
-  laramie: 'Fort Laramie', indrock: 'Independence Rock', southpass: 'South Pass', green: 'Green River', bridger: 'Fort Bridger',
+  laramie: 'Fort Laramie', indrock: 'Independence Rock', ashhollow: 'Ash Hollow', courthouse: 'Courthouse Rock', scotts: 'Scotts Bluff',
+  iceslough: 'Ice Slough', salmonfalls: 'Salmon Falls', granderonde: 'Grande Ronde', deschutes: 'Deschutes River', southpass: 'South Pass', green: 'Green River', bridger: 'Fort Bridger',
   soda: 'Soda Springs', hall: 'Fort Hall', snake: 'Snake River', boise: 'Fort Boise', bluemts: 'Blue Mountains', dalles: 'The Dalles', valley: 'Willamette Valley',
 };
 // label placement: [dx, dy, anchor]
 const LABEL = {
   independence: [0, 24, 'middle'], kansas: [0, -16, 'middle'], bigblue: [0, -16, 'middle'], kearny: [0, 25, 'middle'],
-  chimney: [0, -16, 'middle'], laramie: [0, 25, 'middle'], indrock: [0, 25, 'middle'], southpass: [0, -16, 'middle'],
+  chimney: [-8, -12, 'end'], laramie: [0, -16, 'middle'], indrock: [0, 25, 'middle'], southpass: [-6, 25, 'end'],
+  ashhollow: [0, 25, 'middle'], courthouse: [8, -12, 'start'], scotts: [0, 25, 'middle'], iceslough: [0, -16, 'middle'],
+  salmonfalls: [0, -16, 'middle'], granderonde: [0, 25, 'middle'], deschutes: [0, 25, 'middle'],
   green: [-14, 22, 'end'], bridger: [0, 25, 'middle'], soda: [0, -16, 'middle'], hall: [0, -16, 'middle'], snake: [0, 25, 'middle'],
   boise: [0, -16, 'middle'], bluemts: [0, -16, 'middle'], dalles: [0, -16, 'middle'], valley: [0, 25, 'middle'],
 };
-const KIND_ICON = { town: 'town', river: 'river', fort: 'fort', rock: 'rock', pass: 'pass', spring: 'spring', mountain: 'mountain', end: 'home' };
+const KIND_ICON = { town: 'town', river: 'river', fort: 'fort', rock: 'rock', pass: 'pass', spring: 'spring', mountain: 'mountain', end: 'home', falls: 'fish', meadow: 'herbs' };
 
 const COAST = [[47.7, -124.6], [47, -124.2], [46.25, -124.05], [45.5, -123.95], [44.6, -124.05], [43.7, -124.2], [42.8, -124.5], [42, -124.25], [41.2, -124.1], [40.4, -124.4], [39.6, -123.8], [38.9, -123.7], [38.3, -123.05], [37.8, -122.5], [37.3, -122.4]];
 const RIVERS = [

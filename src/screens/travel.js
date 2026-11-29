@@ -5,7 +5,7 @@ import {
   state, ui, date, route, totalMiles, curLm, nextLm, atLm, alive, avgHealth, healthLabel, log, haveAmt, fmtAmt, foodPerDay, saveGame, region,
 } from '../state.js';
 import {
-  advanceDay, weatherLabel, genRiver, crossRiver, crossingResult, waitAtRiver, finishRepair, genOffer, acceptOffer,
+  advanceDay, arrivalChoice, weatherLabel, genRiver, crossRiver, crossingResult, waitAtRiver, finishRepair, genOffer, acceptOffer,
   useMedicine, collectFind, hazardHit, FINDS, LM_TASKS, doLandmarkTask, completeTaskGame,
 } from '../sim.js';
 import { GOALS, PROGRESS_OF, progress, award, bump, checkArrival } from '../goals.js';
@@ -23,7 +23,7 @@ import { crossingCutscene } from './cutscene.js';
 import { finish, gameOver } from './end.js';
 
 let travelTimer = null;
-const DAY_MS = 1600;
+const DAY_MS = 3000; // one trail day at 1x speed
 
 export function stopTravel() {
   if (state) state.traveling = false;
@@ -264,6 +264,12 @@ function onArrive() {
     genRiver();
     return riverModal();
   }
+  arrivalChoice(c.id); // e.g. Windlass Hill: the descent comes before the stop
+  if (pendingCount()) return settle(() => { refreshTravel(); arrivalCard(c, L, extra); });
+  arrivalCard(c, L, extra);
+}
+function arrivalCard(c, L, extra) {
+  const s = state;
   const task = LM_TASKS[c.id] && !s.tasksDone[c.id] ? LM_TASKS[c.id] : null;
   const things = [
     task && `<span class="chip">${icon(task.icon, 14)} ${esc(task.label)}</span>`,
@@ -274,7 +280,7 @@ function onArrive() {
   if (task) buttons.push({ label: `${icon(task.icon, 22)}<span>${esc(task.label)}</span>`, cls: 'big hot', act: runTask });
   if (L.store) buttons.push({ label: `${icon('store', 22)}<span>Visit the store</span>`, cls: 'big', act: () => storeScreen(false) });
   buttons.push({ label: `${icon('map', 22)}<span>Look around</span>`, cls: 'big' });
-  openModal({ title: esc(L.name), tone: 'lm', icon: { fort: 'fort', rock: 'rock', town: 'town', pass: 'pass', spring: 'spring', mountain: 'mountain' }[L.kind] || 'map',
+  openModal({ title: esc(L.name), tone: 'lm', icon: { fort: 'fort', rock: 'rock', town: 'town', pass: 'pass', spring: 'spring', mountain: 'mountain', falls: 'fish', meadow: 'herbs' }[L.kind] || 'map',
     body: `<p>${L.desc}</p>${extra}${things ? `<div class="chips">${things}</div>` : ''}`, buttons });
 }
 

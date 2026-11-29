@@ -41,7 +41,9 @@ describe('daily tick', () => {
       expect(foodPerDay()).toBe(lbs);
       const before = s.food;
       advanceDay('rest', { noEvents: true });
-      expect(before - s.food).toBe(lbs);
+      // eaten, plus a little spoilage (at most 0.5% of the stock)
+      expect(before - s.food).toBeGreaterThanOrEqual(lbs);
+      expect(before - s.food).toBeLessThanOrEqual(lbs + Math.ceil((before - lbs) * 0.005));
     }
   });
 
@@ -52,6 +54,12 @@ describe('daily tick', () => {
     expect(r.arrived).toBe(true);
     expect(s.miles).toBe(102);
     expect(curLm().id).toBe('kansas');
+  });
+
+  it('the longer route still totals 2,009 miles across 24 stops', () => {
+    expect(buildRoute('B').length).toBe(24);
+    expect(buildRoute('B').at(-1).mile).toBe(2009);
+    expect(buildRoute('B').map((l) => l.id)).toEqual(expect.arrayContaining(['ashhollow', 'scotts', 'iceslough', 'salmonfalls', 'granderonde', 'deschutes']));
   });
 
   it('does not move with a broken part or without oxen', () => {
